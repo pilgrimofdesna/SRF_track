@@ -1,0 +1,453 @@
+{
+ "recorder": "sr-4",
+ "version": "4.0.0",
+ "midi": "piano_20261216_091152.mid",
+ "take": {
+  "start": "2026-12-16T09:11:52.332+00:00",
+  "startEpochMs": 1797412312333,
+  "durSec": 2.648,
+  "notes": 13,
+  "endReason": "result",
+  "device": "?",
+  "gapSec": null
+ },
+ "graded": true,
+ "attempt": 1,
+ "sheet": {
+  "id": "s62ce6651",
+  "seq": 1,
+  "firstSeen": "2026-12-16T09:11:48.899+00:00",
+  "header": {
+   "key": "3 sharp",
+   "time": "4/4",
+   "tempo": "= 50",
+   "bars": 4,
+   "voices": 2,
+   "notes": 20,
+   "svgs": 1
+  },
+  "abc": "X:1\nT:\nM:4/4\nL:1/8\nQ:1/4=50\nK:A\nV:1 clef=treble\nV:2 clef=bass\n[V:1] c2 e2 A4 | c d e f a4 | c'2 b2 a2 g2 | a8 |]\n[V:2] A,,4 E,4 | F,,4 D,4 | E,,4 E,4 | A,,8 |]\n",
+  "abcFrom": "vue:RenderAbc.src",
+  "props": {
+   "staffwidth": 700
+  },
+  "noteFormat": [
+   "dataIndex",
+   "line",
+   "measure",
+   "voice",
+   "noteInMeasure",
+   "duration(whole=1)",
+   "pitches(abc, z=rest, chord a+b)",
+   "accidentals"
+  ],
+  "notes": [
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.25,
+    "c",
+    ""
+   ],
+   [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0.25,
+    "e",
+    ""
+   ],
+   [
+    2,
+    0,
+    0,
+    0,
+    2,
+    0.5,
+    "A",
+    ""
+   ],
+   [
+    3,
+    0,
+    1,
+    0,
+    0,
+    0.125,
+    "c",
+    ""
+   ],
+   [
+    4,
+    0,
+    1,
+    0,
+    1,
+    0.125,
+    "d",
+    ""
+   ],
+   [
+    5,
+    0,
+    1,
+    0,
+    2,
+    0.125,
+    "e",
+    ""
+   ],
+   [
+    6,
+    0,
+    1,
+    0,
+    3,
+    0.125,
+    "f",
+    ""
+   ],
+   [
+    7,
+    0,
+    1,
+    0,
+    4,
+    0.5,
+    "a",
+    ""
+   ],
+   [
+    8,
+    0,
+    2,
+    0,
+    0,
+    0.25,
+    "c'",
+    ""
+   ],
+   [
+    9,
+    0,
+    2,
+    0,
+    1,
+    0.25,
+    "b",
+    ""
+   ],
+   [
+    10,
+    0,
+    2,
+    0,
+    2,
+    0.25,
+    "a",
+    ""
+   ],
+   [
+    11,
+    0,
+    2,
+    0,
+    3,
+    0.25,
+    "g",
+    ""
+   ],
+   [
+    12,
+    0,
+    3,
+    0,
+    0,
+    1,
+    "a",
+    ""
+   ],
+   [
+    13,
+    0,
+    0,
+    1,
+    0,
+    0.5,
+    "A,,",
+    ""
+   ],
+   [
+    14,
+    0,
+    0,
+    1,
+    1,
+    0.5,
+    "E,",
+    ""
+   ],
+   [
+    15,
+    0,
+    1,
+    1,
+    0,
+    0.5,
+    "F,,",
+    ""
+   ],
+   [
+    16,
+    0,
+    1,
+    1,
+    1,
+    0.5,
+    "D,",
+    ""
+   ],
+   [
+    17,
+    0,
+    2,
+    1,
+    0,
+    0.5,
+    "E,,",
+    ""
+   ],
+   [
+    18,
+    0,
+    2,
+    1,
+    1,
+    0.5,
+    "E,",
+    ""
+   ],
+   [
+    19,
+    0,
+    3,
+    1,
+    0,
+    1,
+    "A,,",
+    ""
+   ]
+  ]
+ },
+ "result": {
+  "at": "2026-12-16T09:11:56.900+00:00",
+  "atSec": 4.568,
+  "total": 82,
+  "counts": {
+   "correct": 40,
+   "wrong": 3,
+   "missing": 5,
+   "earlyLate": 7
+  },
+  "items": [
+   {
+    "cls": "assessment-score-item result good-note label value",
+    "text": "Correct Notes 40"
+   },
+   {
+    "cls": "assessment-score-item result wrong-note label value",
+    "text": "Wrong Notes 3"
+   },
+   {
+    "cls": "assessment-score-item result missing label value",
+    "text": "Missing Notes 5"
+   },
+   {
+    "cls": "assessment-score-item result rhythm-error label value",
+    "text": "Played early or late 7"
+   }
+  ],
+  "text": "Your Score: 82%\nCorrect Notes40\nWrong Notes3\nMissing Notes5\nPlayed early or late7\nRetry ExerciseAnother Exercise",
+  "ok": true,
+  "bad": false,
+  "dialogClasses": [
+   "score-details",
+   "score-total",
+   "score-ok",
+   "assessment-score-item",
+   "result",
+   "good-note",
+   "label",
+   "value",
+   "wrong-note",
+   "missing",
+   "rhythm-error"
+  ],
+  "staffMarks": [
+   {
+    "tag": "foreignobject",
+    "cls": "",
+    "i": null,
+    "label": "x"
+   },
+   {
+    "tag": "button",
+    "cls": "result wrong-note",
+    "i": "3",
+    "label": "Wrong note"
+   },
+   {
+    "tag": "foreignobject",
+    "cls": "",
+    "i": null,
+    "label": "x"
+   },
+   {
+    "tag": "button",
+    "cls": "result wrong-note",
+    "i": "10",
+    "label": "Wrong note"
+   }
+  ],
+  "noteColors": [
+   [
+    0,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    1,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    2,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    3,
+    "rgb(221, 34, 34)"
+   ],
+   [
+    4,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    5,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    6,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    7,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    8,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    9,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    10,
+    "rgb(221, 34, 34)"
+   ],
+   [
+    11,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    12,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    13,
+    "rgb(34, 170, 34)"
+   ],
+   [
+    14,
+    "rgb(34, 170, 34)"
+   ]
+  ]
+ },
+ "events": [
+  [
+   -3.433,
+   "sheet",
+   {
+    "id": "s62ce6651",
+    "seq": 1
+   }
+  ],
+  [
+   -0.935,
+   "countin",
+   {
+    "text": "1234"
+   }
+  ],
+  [
+   -0.935,
+   "beat",
+   {
+    "passed": 0,
+    "cur": "1"
+   }
+  ],
+  [
+   -0.75,
+   "beat",
+   {
+    "passed": 1,
+    "cur": "2"
+   }
+  ],
+  [
+   -0.5,
+   "beat",
+   {
+    "passed": 2,
+    "cur": "3"
+   }
+  ],
+  [
+   -0.25,
+   "beat",
+   {
+    "passed": 3,
+    "cur": "4"
+   }
+  ],
+  [
+   -0.001,
+   "countin-end"
+  ],
+  [
+   0.065,
+   "cursor-on"
+  ],
+  [
+   3.314,
+   "cursor-off"
+  ],
+  [
+   3.314,
+   "result-open"
+  ],
+  [
+   4.568,
+   "result",
+   {
+    "total": 82,
+    "fresh": true
+   }
+  ]
+ ]
+}

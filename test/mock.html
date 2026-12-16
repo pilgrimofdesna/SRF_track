@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sight Reading Factory mock</title>
+<script src="https://static.sightreadingfactory.com/mock/vue.global.prod.js"></script>
+<script src="https://static.sightreadingfactory.com/mock/abcjs-basic.js"></script>
+<style>body{font-family:sans-serif;margin:0}.toolbar{height:48px;background:#eee}.score-scroll{height:320px;overflow:auto;border:1px solid #ccc}
+.assessment-score-dialog{position:fixed;top:60px;left:30%;width:40%;background:#fff;border:1px solid #999;padding:12px}.prep-beats{position:fixed;top:4px;left:40%}</style>
+</head><body><nav class="site-nav"><button>Hi Tester</button></nav><div class="header-account"><button>Account</button></div><button class="plain-btn">tester@example.com</button><div id="app"></div>
+<script>
+const { createApp, defineComponent, h, ref, reactive, onMounted, watch } = Vue;
+const st = reactive({ abc: '', prep: 0, prepOn: false, dlg: 0, result: null, rev: 0 });
+const RenderAbc = defineComponent({ __name: 'RenderAbc', props: { src: String, staffwidth: Number },
+  setup(props) {
+    const el = ref(null);
+    const draw = () => { if (el.value && props.src) ABCJS.renderAbc(el.value, props.src, { add_classes: true, responsive: 'resize', staffwidth: props.staffwidth }); };
+    onMounted(draw);
+    watch(() => [props.src, st.rev], draw, { flush: 'post' });
+    return () => h('div', { class: 'render-abc', ref: el });
+  } });
+const PrepBeats = () => st.prepOn ? h('div', { class: 'prep-beats' }, [h('div', { class: 'prep-beat-list' }, [1, 2, 3, 4].map(i => h('span', { class: i === st.prep ? 'current-prep-beat' : (i < st.prep ? 'beat-passed' : '') }, String(i))))]) : null;
+const Dialog = () => !st.dlg ? null : h('div', { class: 'assessment-score-dialog', role: 'dialog' }, st.dlg === 1
+  ? [h('div', { class: 'preparing-results' }, 'Preparing results...')]
+  : [h('div', { class: 'score-details' }, [
+      h('div', { class: 'score-total ' + (st.result.total >= 70 ? 'score-ok' : 'score-bad') }, 'Your Score: ' + st.result.total + '%'),
+      ...[['good-note', 'Correct Notes', st.result.correct], ['wrong-note', 'Wrong Notes', st.result.wrong], ['missing', 'Missing Notes', st.result.missing], ['rhythm-error', 'Played early or late', st.result.rhythm]]
+        .map(([c, l, v]) => h('div', { class: 'assessment-score-item' }, [h('span', { class: 'result ' + c }), h('span', { class: 'label' }, l), h('span', { class: 'value' }, String(v))]))]),
+     h('button', { title: 'Retry this exercise.' }, 'Retry Exercise'), h('button', {}, 'Another Exercise')]);
+const Page = defineComponent({ setup() { return () => h('div', { class: 'page' }, [
+  h('div', { class: 'toolbar' }, [h('button', { 'aria-label': 'Record' }, 'REC'), h('button', { title: 'Stop Exercise' }, 'STOP')]),
+  h(PrepBeats), h('div', { class: 'score-scroll' }, [h(RenderAbc, { src: st.abc, staffwidth: 700 })]), h(Dialog)]); } });
+let app = createApp(Page);
+app.mount('#app');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const svg = () => document.querySelector('.render-abc svg');
+window.mock = {
+  st,
+  async newSheet(abc) { st.dlg = 0; st.abc = abc; await sleep(50); return document.querySelectorAll('.abcjs-note,.abcjs-rest').length; },
+  async countIn(ms) { st.prepOn = true; for (let i = 1; i <= 4; i++) { st.prep = i; await sleep(ms); } st.prepOn = false; st.prep = 0; },
+  cursorOn() { const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('class', 'abcjs-cursor'); l.setAttribute('x1', 40); l.setAttribute('x2', 40); l.setAttribute('y1', 10); l.setAttribute('y2', 200); l.setAttribute('stroke', 'red'); svg().appendChild(l); },
+  cursorMove(x) { const l = document.querySelector('.abcjs-cursor'); if (l) { l.setAttribute('x1', x); l.setAttribute('x2', x); } },
+  cursorOff() { document.querySelectorAll('.abcjs-cursor').forEach(e => e.remove()); },
+  erase(m, mode) { document.querySelectorAll('.render-abc .abcjs-mm' + m).forEach(e => { if (mode === 'remove') e.remove(); else e.style.visibility = 'hidden'; }); },
+  scroll() { const s = document.querySelector('.score-scroll'); s.scrollTop = 200; window.scrollTo(0, 100); },
+  async grade(r) {
+    document.querySelectorAll('.render-abc g.abcjs-note').forEach((g, i) => { g.style.visibility = ''; g.querySelectorAll('.abcjs-notehead').forEach(n => n.setAttribute('fill', i % 7 === 3 ? '#d22' : '#2a2')); });
+    const s = svg();
+    [3, 10].forEach(i => { const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject'); fo.setAttribute('x', 10 * i); fo.setAttribute('y', 5); fo.setAttribute('width', 20); fo.setAttribute('height', 20); const b = document.createElement('button'); b.className = 'result wrong-note'; b.setAttribute('data-index', i); b.setAttribute('aria-label', 'Wrong note'); b.textContent = 'x'; fo.appendChild(b); s.appendChild(fo); });
+    st.dlg = 1; await sleep(800); st.result = r; st.dlg = 2;
+  },
+  closeDialog() { st.dlg = 0; },
+  reopen() { st.dlg = 2; },
+  async retry() { st.dlg = 0; st.rev++; await sleep(50); },
+  async plain(abc) { app.unmount(); document.getElementById('app').innerHTML = '<div class="render-abc" id="plain"></div>'; ABCJS.renderAbc('plain', abc, { add_classes: true, responsive: 'resize' }); await sleep(50); }
+};
+</script></body></html>

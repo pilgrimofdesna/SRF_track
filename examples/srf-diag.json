@@ -1,0 +1,71 @@
+{
+ "recorder": "sr-4",
+ "version": "4.0.0",
+ "at": "2026-12-16T09:11:57.101+00:00",
+ "page": {
+  "id": "0gbbyviz",
+  "path": "/practice/sr/play"
+ },
+ "srf": {
+  "version": "4.0.0",
+  "path": "/practice/sr/play",
+  "viewport": [
+   1280,
+   800
+  ],
+  "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "counts": {
+   "renderAbc": 1,
+   "svg": 1,
+   "notes": 15,
+   "rests": 0,
+   "cursor": 0,
+   "prepBeats": 0,
+   "scoreDialog": 1,
+   "scoreItems": 4,
+   "vueApps": 1,
+   "dialogs": 1
+  },
+  "sheet": {
+   "id": "s62ce6651",
+   "seq": 1,
+   "header": {
+    "key": "3 sharp",
+    "time": "4/4",
+    "tempo": "= 50",
+    "bars": 4,
+    "voices": 2,
+    "notes": 20,
+    "svgs": 1
+   },
+   "abcFound": true,
+   "abcFrom": "vue:RenderAbc.src"
+  },
+  "vue": {
+   "roots": 1,
+   "visited": 12,
+   "found": [
+    {
+     "comp": "RenderAbc",
+     "prop": "src",
+     "notes": 20,
+     "inDialog": false,
+     "len": 160
+    }
+   ],
+   "error": ""
+  },
+  "buttons": [
+   "Record",
+   "Stop Exercise",
+   "Wrong note",
+   "Retry this exercise.",
+   "Another Exercise"
+  ]
+ },
+ "recorderState": {
+  "midi": "off",
+  "folder": "",
+  "sheets": 1
+ }
+}

@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "초견 녹음기 (sr-4)",
+  "short_name": "초견 녹음기",
+  "version": "4.0.0",
+  "description": "SRF 연습을 MIDI, 악보 원본(ABC), 채점 결과로 저장합니다.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5rGAYfG6IM4HoN+APBlBfS3PeCNTq7ugLwxv3IVS66+MJ0lON0dnObEFOk22g0cEPZQwnVIq9DupHcPbUPyf2czNv6U3GiA4rk40JWjt30x4LtB7WL9oHK9lm92ORu7Ps4lzYNSkxpN9PB+v2iVjacEM5ZY6ZEN85ea4YVaTIcEDTHoUeKGeSvMNDxjfnM2/f/YqkfPb5VJp+DHuznsVpqDCNTondwNZJpeLJU8haN6NqS6VAZBq2A6USfqexByn3wrBpKlHw6vAn+CoLOxNzMAFB3RCPhCUjn5fAysiThVPquS3DxKjSiRk4MgA4IvyewOCHsWHe8ml61DsI42oBwIDAQAB",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "초견 녹음기 열기",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
+  },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://*.sightreadingfactory.com/*"],
+      "js": ["srf-main.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*.sightreadingfactory.com/*"],
+      "js": ["srf.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

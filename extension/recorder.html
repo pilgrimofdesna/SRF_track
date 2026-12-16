@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>초견 녹음기</title>
+<link rel="icon" href="icons/icon32.png">
+<style>
+:root{--bg:#f6f5f1;--surface:#ffffff;--text:#1c1c1a;--muted:#6a6963;--line:#e2e0d9;--accent:#2f64d6;--accent-soft:#e8eefc;--rec:#cf3434;--rec-soft:#fbe9e9;--ok:#2b8a55;--ok-soft:#e5f4ec;--warn:#a96f08;--warn-soft:#fbf1dc;--off:#9b9a94;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--surface:#1e1e1c;--text:#ecebe6;--muted:#a19f98;--line:#33322e;--accent:#7aa2f5;--accent-soft:#1f2a40;--rec:#f06363;--rec-soft:#3a1f1f;--ok:#56c78a;--ok-soft:#1b3326;--warn:#e3ac45;--warn-soft:#382c14;--off:#6d6c66;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141413;--surface:#1e1e1c;--text:#ecebe6;--muted:#a19f98;--line:#33322e;--accent:#7aa2f5;--accent-soft:#1f2a40;--rec:#f06363;--rec-soft:#3a1f1f;--ok:#56c78a;--ok-soft:#1b3326;--warn:#e3ac45;--warn-soft:#382c14;--off:#6d6c66;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:15px/1.5 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{font-size:19px;margin:0;letter-spacing:-.01em}
+h1 small{font-size:12px;color:var(--muted);font-weight:500;margin-left:6px}
+h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
+.date{color:var(--muted);font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.banner{display:flex;align-items:center;gap:12px;padding:16px;border-radius:12px;margin-bottom:12px;font-weight:600;font-size:16px;border:1px solid var(--line);background:var(--surface)}
+.banner .pulse{width:14px;height:14px;border-radius:50%;background:var(--off);flex:none}
+.banner.ready{background:var(--ok-soft);border-color:transparent}
+.banner.ready .pulse{background:var(--ok)}
+.banner.rec{background:var(--rec-soft);border-color:transparent}
+.banner.rec .pulse{background:var(--rec);animation:blink 1s infinite}
+.banner.saved{background:var(--accent-soft);border-color:transparent}
+.banner.saved .pulse{background:var(--accent)}
+.banner.setup{background:var(--warn-soft);border-color:transparent}
+.banner.setup .pulse{background:var(--warn)}
+.banner small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+@keyframes blink{50%{opacity:.25}}
+.today .top{display:flex;align-items:baseline;justify-content:space-between}
+.today .big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.today .goal{color:var(--muted);font-size:15px;font-weight:500}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 6px}
+.bar>div{height:100%;width:0;background:var(--accent);border-radius:4px;transition:width .4s}
+.bar.done>div{background:var(--ok)}
+.meta{font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0;padding-top:2px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--off);flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--rec)}
+.row .txt{flex:1;min-width:0}
+.row .label{font-weight:600;font-size:14px}
+.row .value{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+button{font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;flex:none}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+select,input[type=number]{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
+select{margin:4px 0 2px 20px;max-width:calc(100% - 20px)}
+.takes ol{list-style:none;margin:0;padding:0}
+.takes li{padding:10px 0;border-top:1px solid var(--line)}
+.takes li:first-child{border-top:0;padding-top:0}
+.takes .head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:14px}
+.takes .n{font-weight:700;font-variant-numeric:tabular-nums}
+.takes .sub{color:var(--muted);font-size:13px}
+.takes .score{font-weight:700;font-variant-numeric:tabular-nums}
+.takes .warnline{color:var(--warn);font-size:12.5px}
+.empty{color:var(--muted);font-size:13.5px}
+details{font-size:13.5px}
+details summary{cursor:pointer;font-weight:600;color:var(--muted)}
+.set{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}
+.set input{width:72px}
+.help{font-size:13px;color:var(--muted);line-height:1.6}
+.help ol{padding-left:18px;margin:6px 0}
+.help code{font-size:12px;background:var(--bg);padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>초견 녹음기 <small id="ver"></small></h1>
+    <span class="date" id="today"></span>
+  </header>
+
+  <div class="banner setup" id="banner"><span class="pulse"></span><div><span id="bannerText">준비 중</span><small id="bannerSub"></small></div></div>
+
+  <section class="card today">
+    <div class="top"><div><span class="big" id="practice">0:00</span> <span class="goal" id="goal">/ 10:00</span></div><span class="meta">테이크 <b id="takeCount">0</b>개 · 채점 <b id="gradedCount">0</b>회</span></div>
+    <div class="bar" id="bar"><div id="barFill"></div></div>
+    <div class="meta">오늘 연습 시간 (테이크 사이 90초 안쪽은 악보 읽는 시간으로 같이 셈)</div>
+  </section>
+
+  <section class="card">
+    <div class="row"><span class="dot" id="dotMidi"></span><div class="txt"><div class="label">건반 (MIDI)</div><div class="value" id="valMidi">연결 안 됨</div></div><button id="btnMidi" class="primary">연결</button></div>
+    <select id="midiSelect" hidden></select>
+    <div class="row"><span class="dot" id="dotSrf"></span><div class="txt"><div class="label">SRF</div><div class="value" id="valSrf">SRF 탭이 안 보여요</div></div><button id="btnSrf">SRF 열기</button></div>
+    <div class="row"><span class="dot" id="dotFolder"></span><div class="txt"><div class="label">저장 폴더</div><div class="value" id="valFolder">고르지 않음. 다운로드 폴더에 저장해요</div></div><button id="btnFolder">폴더 고르기</button></div>
+  </section>
+
+  <section class="card takes">
+    <h2>오늘 테이크</h2>
+    <ol id="takeList"></ol>
+    <div class="empty" id="takeEmpty">아직 없어요. SRF에서 치면 여기에 쌓여요.</div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>설정</summary>
+      <div class="set"><label for="setWait">SRF가 열려 있을 때, 몇 초 안 치면 테이크 끝</label><input id="setWait" type="number" min="5" max="60" step="1"></div>
+      <div class="set"><label for="setSilence">SRF 없이 칠 때, 몇 초 안 치면 테이크 끝</label><input id="setSilence" type="number" min="2" max="20" step="0.5"></div>
+      <div class="set"><label for="setGoal">하루 목표 (분)</label><input id="setGoal" type="number" min="1" max="120" step="1"></div>
+    </details>
+  </section>
+
+  <section class="help">
+    <ol>
+      <li>처음 한 번: 건반을 <b>연결</b>하고 <b>폴더 고르기</b>에서 <code>My Plays</code> 폴더를 고르세요.</li>
+      <li>이 탭은 열어 둔 채 SRF 연습 페이지에서 평소처럼 치세요. SRF 화면 왼쪽 아래 작은 표시가 초록이면 연결된 거예요.</li>
+      <li>REC로 치면 채점 창이 뜰 때 저장돼요: <code>.mid</code>(연주)와 <code>-srf.json</code>(악보 원본과 채점 결과). REC 없이 치면 다음 문제로 넘어가거나 20초 쉬면 저장돼요.</li>
+    </ol>
+  </section>
+</main>
+<script src="recorder.js"></script>
+</body>
+</html>
