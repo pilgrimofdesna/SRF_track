@@ -18,7 +18,7 @@
     dir: null, dirPending: null, folderMsg: '', counter: { day: '', n: 0 }, scanned: { day: '', n: 0 },
     take: null, lastTakeEnd: 0, list: [], flash: '', flashUntil: 0,
     srf: { seen: 0, tab: null, path: '', sheet: null, sheets: new Map(), sheetCount: 0, attempts: new Map(),
-           events: [], notesSinceResult: 0, lastResultAt: 0, lastResultText: '', diags: new Map(), fwd: false, fwdDevices: [] }
+           events: [], notesSinceResult: 0, lastResultAt: 0, lastResultText: '', diags: new Map(), fwd: false, fwdDevices: [], cursorOn: 0 }
   };
 
   const pad2 = n => String(n).padStart(2, '0');
@@ -56,7 +56,9 @@
     const tk = S.take;
     if (tk) {
       const quiet = now - tk.lastEvent;
+      const running = S.srf.cursorOn && srfLive() && now - S.srf.cursorOn < 600000;   // a REC run is going on SRF
       if (tk.endPending && tk.held.size === 0 && quiet > 300) endTake(tk.endPending);
+      else if (running) { /* a pause inside a REC run: SRF's result ends the take */ }
       else if (tk.held.size === 0 && quiet > (srfLive() ? settings.maxWait : settings.silence) * 1000) endTake('silence');
       else if (quiet > Math.max(30, settings.maxWait + 10) * 1000) endTake('timeout');   // a lost note-off
     }
@@ -180,7 +182,9 @@
         logEvent(msg);
         if (S.take && !S.take.endPending) S.take.endPending = 'rec';   // warm-up before REC is its own take
         break;
-      case 'result': onResult(msg); break;
+      case 'cursor-on': S.srf.cursorOn = performance.now(); logEvent(msg); break;
+      case 'cursor-off': S.srf.cursorOn = 0; logEvent(msg); break;
+      case 'result': S.srf.cursorOn = 0; onResult(msg); break;
       case 'diag': saveDiag(msg); break;
       default: logEvent(msg);
     }
@@ -262,12 +266,25 @@
       take: { start: isoLocal(item.startedAt), startEpochMs: Math.round(item.startEpoch), durSec: +item.dur.toFixed(3), notes: item.notes,
               endReason: item.endReason, device: item.device, gapSec: isFinite(item.gap) ? +item.gap.toFixed(1) : null },
       graded: !!r, attempt: r ? r.attempt : null,
-      sheet: sh ? { id: sh.id, seq: sh.seq, firstSeen: isoLocal(sh.firstSeen), header: sh.header, abc: sh.abc || null, abcFrom: sh.abcFrom || null,
+      sheet: sh ? { id: sh.id, seq: sh.seq, firstSeen: isoLocal(sh.firstSeen), header: sh.header, settings: srfSettings(sh.extra),
+                    abc: sh.abc || null, abcFrom: sh.abcFrom || null,
                     props: sh.extra, noteFormat: sh.noteFormat, notes: sh.notes } : null,
       result: r ? { at: isoLocal(r.at), atSec: +((r.at - item.startEpoch) / 1000).toFixed(3), total: r.total, counts: r.parsed, items: r.items,
-                    text: r.text, ok: r.ok, bad: r.bad, dialogClasses: r.classes, staffMarks: r.marks, noteColors: r.colors } : null,
+                    text: r.text, ok: r.ok, bad: r.bad, dialogClasses: r.classes,
+                    errorFormat: r.errorFormat, errors: r.errors } : null,
       events: eventsFor(item)
     };
+  }
+  // SRF describes the exercise in the score component's label, e.g. "Sight Reading Exercise for Piano , Sight Reading
+  // Factory 4 level, 4 4 time, key of F, 8 measures at 60 beats per minute". The ABC itself has no tempo.
+  function srfSettings(extra) {
+    const l = extra && typeof extra.label === 'string' ? extra.label : '';
+    if (!l) return null;
+    const g = re => { const m = l.match(re); return m ? m[1] : null; };
+    const num = re => { const v = g(re); return v == null ? null : +v; };
+    const t = g(/(\d+ \d+) time/i);
+    return { level: num(/(\d+) level/i), time: t ? t.replace(' ', '/') : null, key: g(/key of ([^,]+)/i),
+             measures: num(/(\d+) measures/i), bpm: num(/at (\d+(?:\.\d+)?) beats per minute/i) };
   }
   async function writeJson(item) {
     const blob = new Blob([JSON.stringify(takeJson(item), null, 1)], { type: 'application/json' });
@@ -286,14 +303,14 @@
   }
   async function saveDiag(msg) {
     const pid = msg.page ? msg.page.id : '?';
-    let rec = S.srf.diags.get(pid);
-    if (!rec) { const at = new Date(msg.at); rec = { name: `srf-diag_${ymd(at)}_${hms(at)}.json`, handle: null }; S.srf.diags.set(pid, rec); }
+    if (S.srf.diags.has(pid)) return;   // one file per page, never rewritten (a rewrite in a Drive folder made "(1)" copies)
+    const at = new Date(msg.at);
+    const rec = { name: `srf-diag_${ymd(at)}_${hms(at)}.json` };
+    S.srf.diags.set(pid, rec);
     const body = { recorder: 'sr-4', version: VERSION, at: isoLocal(msg.at), page: msg.page, srf: msg.data,
                    recorderState: { midi: S.input ? S.input.name : S.midiState, folder: S.dir ? S.dir.name : (S.dirPending ? 'pending' : 'none'), sheets: S.srf.sheetCount } };
     const blob = new Blob([JSON.stringify(body, null, 1)], { type: 'application/json' });
-    if (rec.handle) { try { const w = await rec.handle.createWritable(); await w.write(blob); await w.close(); return; } catch (e) { /* save anew */ } }
-    const saved = await saveFile(rec.name, blob, null);
-    rec.handle = saved && saved.handle;
+    await saveFile(rec.name, blob, null);
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

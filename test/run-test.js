@@ -61,6 +61,7 @@ const check = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if
   await play([69, 73, 76, 69]);
   await srf.evaluate(() => { mock.erase(0, 'hide'); mock.scroll(); mock.cursorMove(200); });
   await play([73, 74, 76, 78]);
+  await sleep(4500);   // a pause longer than maxWait while SRF's cursor runs: must not end the take
   await srf.evaluate(() => { mock.erase(1, 'remove'); });
   await srf.evaluate(async abc => { await mock.newSheet(abc); mock.cursorOn(); }, ABC.a.replace('c2 e2 A4 |', 'x8 |').replace('A,,4 E,4 |', 'x8 |'));
   await sleep(600);
@@ -158,7 +159,13 @@ const check = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if
   check(j1 && j1.take.notes === 13, 'take 1 has the 13 run notes (warm-up excluded): ' + (j1 && j1.take.notes));
   const types = j1 ? [...new Set(j1.events.map(e => e[1]))] : [];
   check(['countin', 'beat', 'countin-end', 'cursor-on', 'result'].every(t => types.includes(t)), 'take 1 events: ' + types.join(','));
-  check(j1 && j1.result.noteColors.some(c => /34, 170, 34|rgb\(34/.test(c[1])) && j1.result.staffMarks.some(m => /wrong-note/.test(m.cls) && m.i === '3'), 'note colours and staff marks captured');
+  {
+    const e = (j1 && j1.result.errors) || [];
+    const has = (m, b, k, d, i) => e.some(x => x[0] === m && x[1] === b && x[2] === k && x[3] === d && x[4] === i);
+    check(e.length === 3 && has(1, 2, 'wrong', '', 3) && has(2, 1, 'missing', 'C5', 10) && has(3, 4, 'rhythm', 'start-late', 12), 'error buttons parsed (wrong, missing C5, rhythm start-late): ' + JSON.stringify(e));
+    const s = j1 && j1.sheet.settings;
+    check(s && s.level === 4 && s.bpm === 50 && s.time === '4/4' && s.key === 'A' && s.measures === 4, 'exercise settings from the SRF label: ' + JSON.stringify(s));
+  }
   check(new Set(all.map(([, j]) => j.sheet && j.sheet.id)).size === 5, 'five distinct sheet ids across the files');
   check(j1 && j1.sheet.header.time === '4/4' && j1.sheet.header.key === '3 sharp' && j1.sheet.header.bars === 4, 'header: ' + JSON.stringify(j1 && j1.sheet.header));
   const ro = all.find(([, j]) => j.take.endReason === 'result-only');
@@ -167,7 +174,7 @@ const check = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if
   check(svgs.length === 1, 'one fallback SVG for the sheet whose ABC could not be read');
   const plainJson = all.find(([, j]) => j.sheet && !j.sheet.abc);
   check(plainJson && plainJson[1].sheet.notes.length > 0, 'fallback sheet still has notes read from the drawing');
-  check(files.some(f => f.startsWith('srf-diag_')), 'diag file written');
+  check(files.filter(f => f.startsWith('srf-diag_')).length === 1, 'one diag file for the page, written once: ' + files.filter(f => f.startsWith('srf-diag_')).join(','));
   const mids = files.filter(f => f.endsWith('.mid'));
   check(mids.length === 6, 'MIDI files (two 2-note bits dropped as too short, one take from forwarded notes): ' + mids.length);
   // MIDI note count of take 1

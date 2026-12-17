@@ -13,6 +13,7 @@
 
   const VERSION = (() => { try { return chrome.runtime.getManifest().version; } catch (e) { return '?'; } })();
   const DIALOGS = '[role="dialog"],dialog,.assessment-score-dialog,.assignment-report-dialog';
+  const ERROR_FORMAT = ['measure', 'beat', 'kind(wrong|missing|rhythm)', 'detail(pitch or start-late/end-early/...)', 'dataIndex'];
   const NOTE_FORMAT = ['dataIndex', 'line', 'measure', 'voice', 'noteInMeasure', 'duration(whole=1)', 'pitches(abc, z=rest, chord a+b)', 'accidentals'];
   const epoch = () => performance.timeOrigin + performance.now();
   const pageId = Math.random().toString(36).slice(2, 10);
@@ -239,7 +240,8 @@
       if (!sheet.abc) sheet.svg = serializeSvg(host);
       runSinceResult = true;
       send('sheet', sheetMsg(sheet));
-      if (!diagSent) setTimeout(sendDiag, 500);
+      // One structure report per page: after the first result (most complete), else a minute after the first sheet.
+      if (!diagSent && !diagTimer) diagTimer = setTimeout(() => { if (!diagSent) sendDiag(); }, 60000);
     } catch (e) {
       console.warn('[sr4] sheet', e);
     } finally {
@@ -286,7 +288,7 @@
   }
 
   // ---------- SRF's score dialog ----------
-  let dlgOn = false, dlgSent = false, dlgText = '', resultSent = false;
+  let dlgOn = false, dlgSent = false, dlgText = '';
   function findDialog() {
     for (const d of document.querySelectorAll('.assessment-score-dialog')) if (visible(d)) return d;
     for (const d of document.querySelectorAll('[role="dialog"],dialog')) {
@@ -314,7 +316,7 @@
     r.fresh = runSinceResult;
     runSinceResult = false;
     send('result', r);
-    if (!resultSent) { resultSent = true; setTimeout(sendDiag, 200); }
+    if (!diagSent) setTimeout(() => { if (!diagSent) sendDiag(); }, 200);
   }
   function readResult(dlg, text) {
     const items = [...dlg.querySelectorAll('.assessment-score-item')].map(el => ({
@@ -328,7 +330,7 @@
       total: totalOf(dlg, text), parsed: Object.assign(parseText(leafText(dlg, 3000)), parseItems(items)), items, text,
       ok: !!dlg.querySelector('.score-ok'), bad: !!dlg.querySelector('.score-bad'),
       classes: [...classes].slice(0, 150),
-      marks: host ? readMarks(host) : [], colors: host ? readColors(host) : []
+      errors: host ? readErrors(host) : [], errorFormat: ERROR_FORMAT
     };
   }
   function totalOf(dlg, text) {
@@ -376,22 +378,24 @@
     return o;
   }
   // Marks SRF puts on the staff after grading (✗ ∅ ↔ …), and the colour of every note head.
-  function readMarks(host) {
+  // SRF marks each graded error with a button on the staff, labelled e.g. "error on measure 2, beat 1, wrong note",
+  // "error on measure 4, beat 3, missing C5", "error on measure 1, beat 1, rhythm start-late". Noteheads keep their colour.
+  function readErrors(host) {
     const out = [];
-    for (const e of host.querySelectorAll('[class*="result"],[class*="error"],button[data-index],foreignObject')) {
-      if (out.length >= 1500) break;
-      out.push({ tag: e.tagName.toLowerCase(), cls: String(e.getAttribute('class') || '').slice(0, 80), i: e.getAttribute('data-index'), label: labelOf(e) });
-    }
-    return out;
-  }
-  function readColors(host) {
-    const out = [];
-    for (const g of host.querySelectorAll('g.abcjs-note')) {
-      const h = g.querySelector('.abcjs-notehead') || g;
-      const cs = getComputedStyle(h);
-      const row = [g.getAttribute('data-index') == null ? null : +g.getAttribute('data-index'), cs.fill];
-      if (!visible(h)) row.push('hidden');
-      out.push(row);
+    for (const b of host.querySelectorAll('foreignObject button, button[aria-label^="error" i]')) {
+      const l = labelOf(b);
+      if (!/^error on/i.test(l)) continue;
+      const fo = b.closest('foreignObject');
+      const cls = (String(fo ? fo.getAttribute('class') || '' : '').match(/bp-grade-(\w+)/) || [])[1] || null;
+      const di = b.getAttribute('data-index') == null ? null : +b.getAttribute('data-index');
+      const m = l.match(/^error on measure (\d+), beat ([\d.]+), (.+)$/i);
+      if (!m) { out.push([null, null, cls, l, di]); continue; }
+      let kind = cls, detail = m[3], x;
+      if ((x = detail.match(/^rhythm\s*(.*)$/i))) { kind = 'rhythm'; detail = x[1]; }
+      else if ((x = detail.match(/^wrong note\s*(.*)$/i))) { kind = 'wrong'; detail = x[1]; }
+      else if ((x = detail.match(/^missing\s*(.*)$/i))) { kind = 'missing'; detail = x[1]; }
+      out.push([+m[1], +m[2], kind, detail, di]);
+      if (out.length >= 800) break;
     }
     return out;
   }
@@ -489,11 +493,11 @@
     midiForward(ok && !!r.wantMidi);
     updatePill(ok ? r : null);
     if (ok && r.needSheet && sheet) send('sheet', sheetMsg(sheet));
-    if (ok && !diagSent && (sheet || performance.now() > 15000)) sendDiag();
+    if (ok && !diagSent && !sheet && performance.now() > 15000) sendDiag();   // a page with no score
   }
 
   // ---------- one structure report per page, for checking the recorder against SRF ----------
-  let diagSent = false;
+  let diagSent = false, diagTimer = 0;
   function sendDiag() {
     if (dead) return;
     diagSent = true;

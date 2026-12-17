@@ -1,13 +1,13 @@
 {
  "recorder": "sr-4",
- "version": "4.0.0",
- "at": "2026-12-16T09:11:57.101+00:00",
+ "version": "4.1.0",
+ "at": "2026-12-17T21:56:33.569+00:00",
  "page": {
-  "id": "0gbbyviz",
+  "id": "wc4c43rq",
   "path": "/practice/sr/play"
  },
  "srf": {
-  "version": "4.0.0",
+  "version": "4.1.0",
   "path": "/practice/sr/play",
   "viewport": [
    1280,
@@ -58,7 +58,9 @@
   "buttons": [
    "Record",
    "Stop Exercise",
-   "Wrong note",
+   "error on measure 1, beat 2, wrong note",
+   "error on measure 2, beat 1, missing C5",
+   "error on measure 3, beat 4, rhythm start-late",
    "Retry this exercise.",
    "Another Exercise"
   ]

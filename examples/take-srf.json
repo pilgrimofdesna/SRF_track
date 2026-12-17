@@ -1,11 +1,11 @@
 {
  "recorder": "sr-4",
- "version": "4.0.0",
- "midi": "piano_20261216_091152.mid",
+ "version": "4.1.0",
+ "midi": "piano_20261217_215624.mid",
  "take": {
-  "start": "2026-12-16T09:11:52.332+00:00",
-  "startEpochMs": 1797412312333,
-  "durSec": 2.648,
+  "start": "2026-12-17T21:56:24.289+00:00",
+  "startEpochMs": 1797544584289,
+  "durSec": 7.153,
   "notes": 13,
   "endReason": "result",
   "device": "?",
@@ -16,7 +16,7 @@
  "sheet": {
   "id": "s62ce6651",
   "seq": 1,
-  "firstSeen": "2026-12-16T09:11:48.899+00:00",
+  "firstSeen": "2026-12-17T21:56:20.867+00:00",
   "header": {
    "key": "3 sharp",
    "time": "4/4",
@@ -26,10 +26,18 @@
    "notes": 20,
    "svgs": 1
   },
+  "settings": {
+   "level": 4,
+   "time": "4/4",
+   "key": "A",
+   "measures": 4,
+   "bpm": 50
+  },
   "abc": "X:1\nT:\nM:4/4\nL:1/8\nQ:1/4=50\nK:A\nV:1 clef=treble\nV:2 clef=bass\n[V:1] c2 e2 A4 | c d e f a4 | c'2 b2 a2 g2 | a8 |]\n[V:2] A,,4 E,4 | F,,4 D,4 | E,,4 E,4 | A,,8 |]\n",
   "abcFrom": "vue:RenderAbc.src",
   "props": {
-   "staffwidth": 700
+   "staffwidth": 700,
+   "label": "Sight Reading Exercise for Piano , Sight Reading Factory 4 level, 4 4 time, key of A, 4 measures at 50 beats per minute"
   },
   "noteFormat": [
    "dataIndex",
@@ -245,8 +253,8 @@
   ]
  },
  "result": {
-  "at": "2026-12-16T09:11:56.900+00:00",
-  "atSec": 4.568,
+  "at": "2026-12-17T21:56:33.367+00:00",
+  "atSec": 9.079,
   "total": 82,
   "counts": {
    "correct": 40,
@@ -288,98 +296,40 @@
    "missing",
    "rhythm-error"
   ],
-  "staffMarks": [
-   {
-    "tag": "foreignobject",
-    "cls": "",
-    "i": null,
-    "label": "x"
-   },
-   {
-    "tag": "button",
-    "cls": "result wrong-note",
-    "i": "3",
-    "label": "Wrong note"
-   },
-   {
-    "tag": "foreignobject",
-    "cls": "",
-    "i": null,
-    "label": "x"
-   },
-   {
-    "tag": "button",
-    "cls": "result wrong-note",
-    "i": "10",
-    "label": "Wrong note"
-   }
+  "errorFormat": [
+   "measure",
+   "beat",
+   "kind(wrong|missing|rhythm)",
+   "detail(pitch or start-late/end-early/...)",
+   "dataIndex"
   ],
-  "noteColors": [
-   [
-    0,
-    "rgb(34, 170, 34)"
-   ],
+  "errors": [
    [
     1,
-    "rgb(34, 170, 34)"
+    2,
+    "wrong",
+    "",
+    3
    ],
    [
     2,
-    "rgb(34, 170, 34)"
+    1,
+    "missing",
+    "C5",
+    10
    ],
    [
     3,
-    "rgb(221, 34, 34)"
-   ],
-   [
     4,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    5,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    6,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    7,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    8,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    9,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    10,
-    "rgb(221, 34, 34)"
-   ],
-   [
-    11,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    12,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    13,
-    "rgb(34, 170, 34)"
-   ],
-   [
-    14,
-    "rgb(34, 170, 34)"
+    "rhythm",
+    "start-late",
+    12
    ]
   ]
  },
  "events": [
   [
-   -3.433,
+   -3.422,
    "sheet",
    {
     "id": "s62ce6651",
@@ -387,14 +337,14 @@
    }
   ],
   [
-   -0.935,
+   -0.923,
    "countin",
    {
     "text": "1234"
    }
   ],
   [
-   -0.935,
+   -0.923,
    "beat",
    {
     "passed": 0,
@@ -402,7 +352,7 @@
    }
   ],
   [
-   -0.75,
+   -0.748,
    "beat",
    {
     "passed": 1,
@@ -410,7 +360,7 @@
    }
   ],
   [
-   -0.5,
+   -0.497,
    "beat",
    {
     "passed": 2,
@@ -418,7 +368,7 @@
    }
   ],
   [
-   -0.25,
+   -0.248,
    "beat",
    {
     "passed": 3,
@@ -426,23 +376,23 @@
    }
   ],
   [
-   -0.001,
+   0.002,
    "countin-end"
   ],
   [
-   0.065,
+   0.076,
    "cursor-on"
   ],
   [
-   3.314,
+   7.826,
    "cursor-off"
   ],
   [
-   3.314,
+   7.826,
    "result-open"
   ],
   [
-   4.568,
+   9.079,
    "result",
    {
     "total": 82,

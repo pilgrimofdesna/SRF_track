@@ -8,7 +8,7 @@
 <script>
 const { createApp, defineComponent, h, ref, reactive, onMounted, watch } = Vue;
 const st = reactive({ abc: '', prep: 0, prepOn: false, dlg: 0, result: null, rev: 0 });
-const RenderAbc = defineComponent({ __name: 'RenderAbc', props: { src: String, staffwidth: Number },
+const RenderAbc = defineComponent({ __name: 'RenderAbc', props: { src: String, staffwidth: Number, label: String },
   setup(props) {
     const el = ref(null);
     const draw = () => { if (el.value && props.src) ABCJS.renderAbc(el.value, props.src, { add_classes: true, responsive: 'resize', staffwidth: props.staffwidth }); };
@@ -26,7 +26,7 @@ const Dialog = () => !st.dlg ? null : h('div', { class: 'assessment-score-dialog
      h('button', { title: 'Retry this exercise.' }, 'Retry Exercise'), h('button', {}, 'Another Exercise')]);
 const Page = defineComponent({ setup() { return () => h('div', { class: 'page' }, [
   h('div', { class: 'toolbar' }, [h('button', { 'aria-label': 'Record' }, 'REC'), h('button', { title: 'Stop Exercise' }, 'STOP')]),
-  h(PrepBeats), h('div', { class: 'score-scroll' }, [h(RenderAbc, { src: st.abc, staffwidth: 700 })]), h(Dialog)]); } });
+  h(PrepBeats), h('div', { class: 'score-scroll' }, [h(RenderAbc, { src: st.abc, staffwidth: 700, label: 'Sight Reading Exercise for Piano , Sight Reading Factory 4 level, 4 4 time, key of A, 4 measures at 50 beats per minute' })]), h(Dialog)]); } });
 let app = createApp(Page);
 app.mount('#app');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -43,7 +43,11 @@ window.mock = {
   async grade(r) {
     document.querySelectorAll('.render-abc g.abcjs-note').forEach((g, i) => { g.style.visibility = ''; g.querySelectorAll('.abcjs-notehead').forEach(n => n.setAttribute('fill', i % 7 === 3 ? '#d22' : '#2a2')); });
     const s = svg();
-    [3, 10].forEach(i => { const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject'); fo.setAttribute('x', 10 * i); fo.setAttribute('y', 5); fo.setAttribute('width', 20); fo.setAttribute('height', 20); const b = document.createElement('button'); b.className = 'result wrong-note'; b.setAttribute('data-index', i); b.setAttribute('aria-label', 'Wrong note'); b.textContent = 'x'; fo.appendChild(b); s.appendChild(fo); });
+    // error buttons shaped like SRF's (12/18 real page): foreignObject.bp-grade-<kind>.bp-error-button > button[aria-label]
+    [[3, 'wrong', 'error on measure 1, beat 2, wrong note'], [10, 'missing', 'error on measure 2, beat 1, missing C5'], [12, 'rhythm', 'error on measure 3, beat 4, rhythm start-late']].forEach(([i, k, l]) => {
+      const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject'); fo.setAttribute('class', `bp-grade-${k} bp-error-button`);
+      fo.setAttribute('x', 10 * i); fo.setAttribute('y', 5); fo.setAttribute('width', 20); fo.setAttribute('height', 20);
+      const b = document.createElement('button'); b.setAttribute('data-index', i); b.setAttribute('aria-label', l); fo.appendChild(b); s.appendChild(fo); });
     st.dlg = 1; await sleep(800); st.result = r; st.dlg = 2;
   },
   closeDialog() { st.dlg = 0; },
