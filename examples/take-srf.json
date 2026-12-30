@@ -1,11 +1,11 @@
 {
  "recorder": "sr-4",
- "version": "4.1.0",
- "midi": "piano_20261217_215624.mid",
+ "version": "4.2.0",
+ "midi": "piano_20261230_090919.mid",
  "take": {
-  "start": "2026-12-17T21:56:24.289+00:00",
-  "startEpochMs": 1797544584289,
-  "durSec": 7.153,
+  "start": "2026-12-30T09:09:19.864+00:00",
+  "startEpochMs": 1798621759864,
+  "durSec": 7.143,
   "notes": 13,
   "endReason": "result",
   "device": "?",
@@ -13,10 +13,30 @@
  },
  "graded": true,
  "attempt": 1,
+ "coverBeats": null,
+ "cover": {
+  "coverBeats": null,
+  "setting": null,
+  "changes": [],
+  "clock": {
+   "from": "count-in",
+   "beatSec": 0.25,
+   "bpm": 240,
+   "downbeat": 1798621759857,
+   "beatsPerBar": 4,
+   "countInBeats": 4,
+   "ticks": 3,
+   "downbeatSec": -0.007
+  },
+  "totalBeats": 16,
+  "endBeat": 17.01,
+  "end": "time",
+  "skipped": null
+ },
  "sheet": {
   "id": "s62ce6651",
   "seq": 1,
-  "firstSeen": "2026-12-17T21:56:20.867+00:00",
+  "firstSeen": "2026-12-30T09:09:16.425+00:00",
   "header": {
    "key": "3 sharp",
    "time": "4/4",
@@ -253,8 +273,8 @@
   ]
  },
  "result": {
-  "at": "2026-12-17T21:56:33.367+00:00",
-  "atSec": 9.079,
+  "at": "2026-12-30T09:09:28.925+00:00",
+  "atSec": 9.061,
   "total": 82,
   "counts": {
    "correct": 40,
@@ -329,7 +349,7 @@
  },
  "events": [
   [
-   -3.422,
+   -3.439,
    "sheet",
    {
     "id": "s62ce6651",
@@ -337,14 +357,14 @@
    }
   ],
   [
-   -0.923,
+   -0.941,
    "countin",
    {
     "text": "1234"
    }
   ],
   [
-   -0.923,
+   -0.941,
    "beat",
    {
     "passed": 0,
@@ -352,7 +372,7 @@
    }
   ],
   [
-   -0.748,
+   -0.757,
    "beat",
    {
     "passed": 1,
@@ -360,7 +380,7 @@
    }
   ],
   [
-   -0.497,
+   -0.507,
    "beat",
    {
     "passed": 2,
@@ -368,7 +388,7 @@
    }
   ],
   [
-   -0.248,
+   -0.257,
    "beat",
    {
     "passed": 3,
@@ -376,23 +396,63 @@
    }
   ],
   [
-   0.002,
+   -0.005,
+   "clock",
+   {
+    "beatSec": 0.25,
+    "bpm": 240,
+    "beatsPerBar": 4,
+    "countInBeats": 4,
+    "ticks": 3,
+    "downbeat": 1798621759857
+   }
+  ],
+  [
+   -0.005,
    "countin-end"
   ],
   [
-   0.076,
+   0.012,
+   "cursor-move",
+   {
+    "x": 70,
+    "y": 18,
+    "svg": 0,
+    "beat": 0.074
+   }
+  ],
+  [
+   0.058,
    "cursor-on"
   ],
   [
-   7.826,
+   0.628,
+   "cursor-move",
+   {
+    "x": 350,
+    "y": 18,
+    "svg": 0,
+    "beat": 2.541
+   }
+  ],
+  [
+   4.245,
+   "run-end",
+   {
+    "end": "time",
+    "endBeat": 17.01
+   }
+  ],
+  [
+   7.808,
    "cursor-off"
   ],
   [
-   7.826,
+   7.808,
    "result-open"
   ],
   [
-   9.079,
+   9.061,
    "result",
    {
     "total": 82,

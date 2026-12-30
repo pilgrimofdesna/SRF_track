@@ -1,6 +1,7 @@
 // Recorder page of the sr-4 extension: records MIDI from the keyboard into takes and saves, per take,
 // piano_YYYYMMDD_HHMMSS.mid and, when SRF is open, piano_YYYYMMDD_HHMMSS-srf.json (the exercise's ABC
-// text, the notes read from SRF's drawn score, SRF's grading, and what happened on the SRF page).
+// text, the notes read from SRF's drawn score, SRF's grading, whether the look-ahead cover was on, and
+// what happened on the SRF page).
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -135,12 +136,13 @@
     const base = `piano_${day}_${hms(tk.startedAt)}`;   // named by start time, so takes never collide
     addDay(day, dur + (tk.gap < 90 ? tk.gap : 0), !!tk.result);
     const item = { n, base, startedAt: tk.startedAt, startEpoch: tk.e0, endEpoch: toEpoch(tk.lastEvent), dur, notes: tk.notes,
-                   gap: tk.gap, endReason: tk.endReason, device: deviceName(), sheet: tk.sheet, result: tk.result,
+                   gap: tk.gap, endReason: tk.endReason, device: deviceName(), sheet: tk.sheet, result: tk.result, run: tk.run || null,
                    files: [], problems: [], json: null };
     S.list.unshift(item);
     flash(`t${pad2(n)} 저장했어요` + (item.result && item.result.total != null ? ` · ${item.result.total}%` : ''));
     const tag = item.sheet ? `${item.sheet.id}#${item.result ? item.result.attempt : '-'}` : '-';
-    const meta = `start=${isoLocal(tk.startedAt)}; device=${item.device}; end=${tk.endReason}; silence=${settings.silence}s; wait=${settings.maxWait}s; recorder=sr-4; srf=${tag}`;
+    const cb = coverOf(item);
+    const meta = `start=${isoLocal(tk.startedAt)}; device=${item.device}; end=${tk.endReason}; silence=${settings.silence}s; wait=${settings.maxWait}s; recorder=sr-4; srf=${tag}; cover=${cb == null ? 'off' : cb}`;
     await saveFile(base + '.mid', buildMidi(tk.events, base, meta), item);
     if (item.sheet || item.result) await writeJson(item);
     await maybeSaveSvg(item);
@@ -185,6 +187,7 @@
       case 'cursor-on': S.srf.cursorOn = performance.now(); logEvent(msg); break;
       case 'cursor-off': S.srf.cursorOn = 0; logEvent(msg); break;
       case 'result': S.srf.cursorOn = 0; onResult(msg); break;
+      case 'run-end': onRunEnd(msg); break;
       case 'diag': saveDiag(msg); break;
       default: logEvent(msg);
     }
@@ -207,6 +210,12 @@
       const tk = S.take;
       if (tk && (!tk.sheet || tk.sheet.id !== sh.id) && !tk.endPending) tk.endPending = 'sheet';
     }
+  }
+  // A REC run ended on SRF: its beat clock and look-ahead cover go with the take that was playing.
+  function onRunEnd(msg) {
+    const d = msg.data || {};
+    logEvent(msg, 'run-end', smallData({ end: d.end, coverBeats: d.coverBeats, endBeat: d.endBeat }));
+    if (S.take && S.take.e0 <= msg.at) S.take.run = d;
   }
   function onResult(msg) {
     const d = msg.data || {};
@@ -244,7 +253,7 @@
     const at = new Date(res.at);
     const day = ymd(at);
     const item = { n: null, base: `piano_${day}_${hms(at)}`, startedAt: at, startEpoch: res.at, endEpoch: res.at, dur: 0, notes: 0, gap: Infinity,
-                   endReason: 'result-only', device: deviceName(), sheet: sh, result: res, files: [], problems: [], json: null };
+                   endReason: 'result-only', device: deviceName(), sheet: sh, result: res, run: null, files: [], problems: [], json: null };
     S.list.unshift(item);
     addGraded(day);
     await writeJson(item);
@@ -266,6 +275,7 @@
       take: { start: isoLocal(item.startedAt), startEpochMs: Math.round(item.startEpoch), durSec: +item.dur.toFixed(3), notes: item.notes,
               endReason: item.endReason, device: item.device, gapSec: isFinite(item.gap) ? +item.gap.toFixed(1) : null },
       graded: !!r, attempt: r ? r.attempt : null,
+      coverBeats: coverOf(item), cover: coverJson(item),
       sheet: sh ? { id: sh.id, seq: sh.seq, firstSeen: isoLocal(sh.firstSeen), header: sh.header, settings: srfSettings(sh.extra),
                     abc: sh.abc || null, abcFrom: sh.abcFrom || null,
                     props: sh.extra, noteFormat: sh.noteFormat, notes: sh.notes } : null,
@@ -275,6 +285,18 @@
       events: eventsFor(item)
     };
   }
+  // Look-ahead cover: coverBeats = how many beats ahead notes were covered (0 = each beat when it starts);
+  // null = nothing was covered in this take. cover = the REC run's details (setting, changes, beat clock).
+  function runOf(item) { return (item.result && item.result.cover) || item.run || null; }
+  function coverOf(item) { const c = runOf(item); return c && c.coverBeats != null ? c.coverBeats : null; }
+  function coverJson(item) {
+    const c = runOf(item);
+    if (!c) return null;
+    const o = JSON.parse(JSON.stringify(c));
+    if (o.clock && o.clock.downbeat) o.clock.downbeatSec = +((o.clock.downbeat - item.startEpoch) / 1000).toFixed(3);
+    return o;
+  }
+  const coverText = v => v === 0 ? '가리개 0박' : `가리개 ${v}박 앞`;
   // SRF describes the exercise in the score component's label, e.g. "Sight Reading Exercise for Piano , Sight Reading
   // Factory 4 level, 4 4 time, key of F, 8 measures at 60 beats per minute". The ABC itself has no tempo.
   function srfSettings(extra) {
@@ -498,7 +520,8 @@
       const head = it.n != null
         ? `<span class="n">t${pad2(it.n)}</span><span class="sub">${esc(fmtClock(it.startedAt))} · ${fmtDur(it.dur)} · 음 ${it.notes}개</span>`
         : `<span class="n">채점만</span><span class="sub">${esc(fmtClock(it.startedAt))} · 친 음 없음</span>`;
-      const srf = it.sheet ? `<div class="sub">${esc(sheetLabel(it.sheet))}${it.result ? ` · 채점 ${it.result.attempt}번째` : ''}</div>` : '';
+      const cb = coverOf(it);
+      const srf = it.sheet ? `<div class="sub">${esc(sheetLabel(it.sheet))}${it.result ? ` · 채점 ${it.result.attempt}번째` : ''}${cb != null ? ' · ' + esc(coverText(cb)) : ''}</div>` : '';
       return `<li><div class="head">${head}${it.result ? ' ' + resultLine(it.result) : ''}</div>${srf}`
         + (it.problems.length ? `<div class="warnline">${it.problems.map(esc).join(' · ')}</div>` : '')
         + `<div class="sub">${it.files.map(esc).join(', ')}</div></li>`;
@@ -536,7 +559,7 @@
       midi: bytes => onMidi({ data: Uint8Array.from(bytes), timeStamp: performance.now() }),
       fwd: (bytes, device) => { S.srf.seen = Date.now(); S.srf.fwd = true; S.srf.fwdDevices = [device]; handleSrf({ sr4: true, type: 'midi', at: Date.now(), data: { at: Date.now(), bytes, device } }, null); },
       useOpfs: async () => setDir(await navigator.storage.getDirectory()),
-      settings, state: () => ({ take: !!S.take, sheet: S.srf.sheet && S.srf.sheet.id, sheets: S.srf.sheetCount, list: S.list.map(i => ({ base: i.base, files: i.files, total: i.result && i.result.total, attempt: i.result && i.result.attempt, endReason: i.endReason })) }),
+      settings, state: () => ({ take: !!S.take, sheet: S.srf.sheet && S.srf.sheet.id, sheets: S.srf.sheetCount, list: S.list.map(i => ({ base: i.base, files: i.files, total: i.result && i.result.total, attempt: i.result && i.result.attempt, endReason: i.endReason, coverBeats: coverOf(i) })) }),
       files: async () => { const out = []; for await (const [name, h] of S.dir.entries()) out.push(name); return out.sort(); },
       read: async name => (await (await S.dir.getFileHandle(name)).getFile()).text()
     };

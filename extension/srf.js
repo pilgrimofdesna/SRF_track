@@ -2,10 +2,12 @@
 //   sheet    a new exercise appeared (its ABC text, and the notes read from the drawn score)
 //   countin  SRF's count-in started; beat = one count-in beat; countin-end
 //   cursor-on / cursor-off   SRF's play cursor appeared / went away
-//   result   SRF's score dialog finished (total, Correct/Wrong/Missing/early-late, per-note colours)
+//   result   SRF's score dialog finished (total, Correct/Wrong/Missing/early-late, error marks, cover used)
+//   clock / cover / cursor-move / run-end   the REC run's beat clock and the look-ahead cover (see below)
 //   click / key / route      what was pressed, so takes can be checked later
 //   midi     only as a backup, when the recorder page can't open the keyboard itself
-// It changes nothing on SRF's page except adding a small status pill in the bottom-left corner.
+// It changes nothing on SRF's page except a small status pill in the bottom-left corner and, only when the
+// look-ahead cover is turned on, grey boxes over the notes during a REC run.
 (() => {
   'use strict';
   if (window.__sr4) return;
@@ -26,6 +28,8 @@
     dead = true;
     timers.forEach(t => clearInterval(t));
     if (pill.host) pill.host.remove();
+    if (prepObs) prepObs.disconnect();
+    document.querySelectorAll('.sr4-cover').forEach(g => g.remove());
   }
   function send(type, data) {
     if (dead) return Promise.resolve(null);
@@ -153,7 +157,9 @@
       const r = s.getBoundingClientRect();
       const ok = vb.length === 4 && vb[2] > 0 && vb[3] > 0;
       const w = ok ? vb[2] : r.width, h = ok ? vb[3] : r.height;
-      parts.push(`<g transform="translate(${ok ? -vb[0] : 0},${y - (ok ? vb[1] : 0)})">${s.innerHTML}</g>`);
+      const c = s.cloneNode(true);
+      c.querySelectorAll('.sr4-cover').forEach(e => e.remove());
+      parts.push(`<g transform="translate(${ok ? -vb[0] : 0},${y - (ok ? vb[1] : 0)})">${c.innerHTML}</g>`);
       y += h + 10;
       W = Math.max(W, w);
     }
@@ -239,6 +245,7 @@
       };
       if (!sheet.abc) sheet.svg = serializeSvg(host);
       runSinceResult = true;
+      endRun('sheet');
       send('sheet', sheetMsg(sheet));
       // One structure report per page: after the first result (most complete), else a minute after the first sheet.
       if (!diagSent && !diagTimer) diagTimer = setTimeout(() => { if (!diagSent) sendDiag(); }, 60000);
@@ -250,22 +257,35 @@
   }
 
   // ---------- count-in and cursor ----------
-  let prepOn = false, beatSig = '', cursorOn = false, fastOn = false;
+  let prepOn = false, beatSig = '', cursorOn = false, fastOn = false, prepEl = null, prepObs = null;
   function checkPrep() {
     let prep = null;
     for (const p of document.querySelectorAll('.prep-beats')) if (visible(p)) { prep = p; break; }
     if (prep) {
-      if (!prepOn) { prepOn = true; runSinceResult = true; send('countin', { text: txt(prep, 40) }); }
+      if (!prepOn) { prepOn = true; runSinceResult = true; startRun(prep); send('countin', { text: txt(prep, 40) }); }
+      if (prep !== prepEl) watchPrep(prep);
       const passed = prep.querySelectorAll('.beat-passed').length;
       const cur = prep.querySelector('.current-prep-beat');
       const sig = passed + ':' + (cur ? txt(cur, 12) : '-');
-      if (sig !== beatSig) { beatSig = sig; send('beat', { passed, cur: cur ? txt(cur, 12) : '' }); }
+      if (sig !== beatSig) { beatSig = sig; runTick(passed); send('beat', { passed, cur: cur ? txt(cur, 12) : '' }); }
       if (!fastOn) { fastOn = true; requestAnimationFrame(fast); }
     } else if (prepOn) {
       prepOn = false;
       beatSig = '';
+      watchPrep(null);
+      countInEnded();
       send('countin-end', {});
     }
+  }
+  // Count-in beats are timed by watching the dots change (exact to SRF's own update), not only every frame.
+  function watchPrep(prep) {
+    if (prepObs) { prepObs.disconnect(); prepObs = null; }
+    prepEl = prep;
+    if (!prep) return;
+    try {
+      prepObs = new MutationObserver(() => { if (!dead) checkPrep(); });
+      prepObs.observe(prep, { subtree: true, childList: true, attributes: true, characterData: true });
+    } catch (e) { prepObs = null; }
   }
   function fast() {   // every frame while the count-in shows, so beat times are exact to ~16 ms
     if (dead) return;
@@ -287,6 +307,282 @@
     }
   }
 
+  // ---------- look-ahead cover (미리 읽기 가리개) ----------
+  // A practice aid, off by default. During a REC run a grey box covers each beat's notes, on both staves, when
+  // that beat starts (lead 0), or 1 or 2 beats before it starts (lead 1, 2), so the eyes have to stay ahead of
+  // the hands. Nothing is covered during the count-in, and the box goes away when the run ends, so SRF's score
+  // dialog shows every note again. The box is our own element drawn inside SRF's score picture; SRF's
+  // settings, grading and server requests are untouched.
+  // Beat clock: SRF's count-in. At each count-in beat SRF marks one more dot as passed, and bar 1 starts one
+  // beat after the last dot (this matched his playing in the 12/18-12/30 recordings). The beat length is a
+  // straight-line fit through the count-in beats. Every move of SRF's cursor is logged with the clock's beat
+  // number, so the clock can be checked against SRF afterwards.
+  const COVER_KEY = 'sr4-cover';
+  const LEADS = [null, 0, 1, 2];
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const COVER_FILL = '#e4e4e4';
+  let coverLead = null, run = null, lastRun = null, loopOn = false;
+  const leadText = v => v == null ? '가리개 끔' : v === 0 ? '가리개 0박' : `가리개 ${v}박 앞`;
+
+  function loadCover() {
+    try {
+      chrome.storage.local.get(COVER_KEY).then(o => setLead(o ? o[COVER_KEY] : null, false), () => {});
+      chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[COVER_KEY]) setLead(ch[COVER_KEY].newValue, false); });
+    } catch (e) { /* the cover stays off */ }
+  }
+  function setLead(v, save) {
+    v = LEADS.includes(v) ? v : null;
+    if (save) { try { chrome.storage.local.set({ [COVER_KEY]: v }).catch(() => {}); } catch (e) { /* ignore */ } }
+    if (v === coverLead) return;
+    coverLead = v;
+    updateChip();
+    if (run && run.started) {
+      run.changes.push([+((performance.now() - run.t0) / run.p).toFixed(2), v]);
+      send('cover', { beats: v });
+    }
+  }
+
+  // One REC run: from the count-in until SRF's score dialog (or Stop, a new sheet, a new count-in).
+  function startRun(prep) {
+    endRun('count-in');
+    // How many count-in beats: SRF shows them as numbered dots ("1234" on the real page, 12/30).
+    const list = prep.querySelector('.prep-beat-list');
+    const digits = (txt(prep, 60).match(/\d/g) || []).length, kids = list ? list.children.length : 0;
+    const dots = digits >= 2 && digits <= 12 ? digits : (kids >= 2 && kids <= 24 ? kids : 0);
+    run = { host: mainHost(), dots, ticks: [], passed: 0, p: 0, t0: null, started: false,
+            prepEnd: 0, setting: coverLead, used: null, changes: [], meter: [4, 4], bpb: 0, beatLen: 0, total: 0,
+            geo: null, onsets: null, thr: null, drawn: false, cur: null, curOff: 0, moves: 0, skip: '' };
+    if (!loopOn) { loopOn = true; requestAnimationFrame(runLoop); }
+  }
+  function runTick(passed) {
+    const r = run;
+    if (!r || passed === r.passed) return;
+    if (passed < r.passed) { r.ticks = []; r.t0 = null; r.started = false; clearCover(r); }   // counting again
+    r.passed = passed;
+    if (passed < 1) return;   // the dots show a few seconds before the first count-in beat
+    r.ticks.push([passed, performance.now()]);
+    if (r.dots && passed >= r.dots) setClock(r);
+  }
+  function countInEnded() {
+    if (!run) return;
+    run.prepEnd = performance.now();
+    if (run.t0 == null && run.ticks.length >= 2) setClock(run);   // the dots were not counted: take the last beat seen
+  }
+  function setClock(r) {
+    const t = r.ticks, n = t.length;
+    if (n < 2) { r.skip = 'count-in too short'; return; }
+    const mi = t.reduce((a, x) => a + x[0], 0) / n, mt = t.reduce((a, x) => a + x[1], 0) / n;
+    let sxy = 0, sxx = 0;
+    for (const [i, x] of t) { sxy += (i - mi) * (x - mt); sxx += (i - mi) * (i - mi); }
+    let p = sxy / sxx;
+    const bpm = 60000 / p, whole = Math.round(bpm);
+    if (Math.abs(bpm - whole) < 0.35) p = 60000 / whole;   // SRF tempos are whole beats per minute
+    if (!(p > 150 && p < 4000)) { r.skip = 'odd count-in'; return; }
+    r.p = p;
+    r.t0 = mt - p * mi + p * (t[n - 1][0] + 1);
+    r.skip = '';
+    const [num, den] = r.meter = meterOf();
+    const cands = den === 8 && num % 3 === 0 && num > 3 ? [num, num / 3] : [num];
+    r.bpb = cands.find(c => c === r.dots) || cands.find(c => r.dots && r.dots % c === 0) || num;
+    r.beatLen = num / den / r.bpb;
+    r.total = (sheet && sheet.header && sheet.header.bars || 0) * r.bpb;
+    r.geo = null; r.onsets = null; r.thr = null;
+    send('clock', { beatSec: +(p / 1000).toFixed(4), bpm: +(60000 / p).toFixed(2), beatsPerBar: r.bpb, countInBeats: r.dots,
+                    ticks: n, downbeat: Math.round(performance.timeOrigin + r.t0), cover: coverLead });
+  }
+  function meterOf() {
+    const tries = [];
+    if (sheet && sheet.abc) { const m = /^M:\s*(\S+)/m.exec(sheet.abc); if (m) tries.push(m[1]); }
+    const l = sheet && sheet.extra && typeof sheet.extra.label === 'string' ? /(\d+) (\d+) time/i.exec(sheet.extra.label) : null;
+    if (l) tries.push(l[1] + '/' + l[2]);
+    if (sheet && sheet.header && sheet.header.time) tries.push(sheet.header.time);
+    for (const x of tries) {
+      if (x === 'C') return [4, 4];
+      if (x === 'C|') return [2, 2];
+      const k = /^(\d+)\/(\d+)$/.exec(x);
+      if (k && +k[1] > 0 && +k[2] > 0) return [+k[1], +k[2]];
+    }
+    return [4, 4];
+  }
+  function runLoop() {
+    if (dead || !run) { loopOn = false; return; }
+    try { runFrame(run, performance.now()); } catch (e) { console.warn('[sr4] cover', e); }
+    if (run && !dead) requestAnimationFrame(runLoop); else loopOn = false;
+  }
+  function runFrame(r, now) {
+    watchCursor(r, now);
+    if (r.t0 == null) {
+      if (!prepOn && now - r.prepEnd > 3000) endRun(r.skip || 'no clock');
+      return;
+    }
+    if (now < r.t0) { if (r.drawn) clearCover(r); return; }   // still counting in
+    r.started = true;
+    const b = (now - r.t0) / r.p;
+    if (r.total && b > r.total + 1) { endRun('time'); return; }
+    if (r.curOff && now - r.curOff > 1000) { endRun('cursor-off'); return; }   // SRF stopped (Stop button, or the end)
+    if (coverLead == null) { if (r.drawn) clearCover(r); return; }
+    if (!r.geo || !geoOk(r.geo)) { clearCover(r); r.geo = buildGeo(r); r.thr = null; if (!r.geo) return; }
+    const thr = Math.floor(b) + 1 + coverLead;
+    if (thr !== r.thr) { drawCover(r, thr); r.thr = thr; }
+  }
+  // Where each note and rest is, and on which beat it starts (counted from bar 1, beat 0).
+  function buildGeo(r) {
+    if (!r.host || !r.host.isConnected) r.host = mainHost();
+    const host = r.host;
+    if (!host) return null;
+    const els = [];
+    for (const g of host.querySelectorAll('g.abcjs-note,g.abcjs-rest')) {
+      const svg = g.ownerSVGElement;
+      if (!svg || g.closest(DIALOGS)) continue;
+      const cls = g.getAttribute('class') || '';
+      const mm = numCls(cls, 'mm'), d = durCls(cls);
+      if (mm == null || d == null) continue;
+      els.push({ g, svg, mm, d, v: numCls(cls, 'v') || 0, n: numCls(cls, 'n'), l: numCls(cls, 'l') || 0 });
+    }
+    if (!els.length) return null;
+    // A note starts where its bar starts plus the lengths of the notes before it in that bar and voice. Kept from
+    // the first reading, because SRF may erase finished bars later.
+    if (!r.onsets) r.onsets = new Map();
+    const groups = new Map();
+    let maxMm = 0;
+    els.forEach((e, i) => {
+      if (e.n == null) e.n = i;
+      maxMm = Math.max(maxMm, e.mm);
+      const k = e.mm + ':' + e.v;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(e);
+    });
+    const barLen = r.meter[0] / r.meter[1];
+    for (const list of groups.values()) {
+      list.sort((a, b) => a.n - b.n);
+      let at = 0;
+      for (const e of list) {
+        const key = `${e.mm}:${e.v}:${e.n}`;
+        if (!r.onsets.has(key)) r.onsets.set(key, (e.mm * barLen + at) / r.beatLen);
+        e.beat = r.onsets.get(key);
+        at += e.d;
+      }
+    }
+    r.total = Math.max(r.total, (maxMm + 1) * r.bpb);
+    // Boxes are drawn in each picture's own units, so they scroll and scale with the score.
+    const inv = new Map();
+    const toSvg = (svg, rc) => {
+      if (!inv.has(svg)) { const m = svg.getScreenCTM(); inv.set(svg, m ? m.inverse() : null); }
+      const m = inv.get(svg);
+      if (!m) return null;
+      const a = new DOMPoint(rc.left, rc.top).matrixTransform(m), b = new DOMPoint(rc.right, rc.bottom).matrixTransform(m);
+      return [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)];
+    };
+    const bySvg = new Map();
+    for (const e of els) {
+      const rc = e.g.getBoundingClientRect();
+      if (!(rc.width > 0 || rc.height > 0)) continue;   // erased
+      const bx = toSvg(e.svg, rc);
+      if (!bx) continue;
+      [e.x1, e.y1, e.x2, e.y2] = bx;
+      if (!bySvg.has(e.svg)) bySvg.set(e.svg, new Map());
+      const ls = bySvg.get(e.svg);
+      let L = ls.get(e.l);
+      if (!L) { L = { svg: e.svg, els: [], x1: Infinity, y1: Infinity, y2: -Infinity, right: -Infinity, rect: null }; ls.set(e.l, L); }
+      L.els.push(e);
+      L.x1 = Math.min(L.x1, e.x1); L.y1 = Math.min(L.y1, e.y1); L.y2 = Math.max(L.y2, e.y2); L.right = Math.max(L.right, e.x2 + 4);
+    }
+    const lines = [];
+    for (const [svg, ls] of bySvg) {
+      for (const st of svg.querySelectorAll('g.abcjs-staff')) {   // five-line staves: the box covers both, end to end
+        const L = ls.get(numCls(st.getAttribute('class') || '', 'l') || 0);
+        const bx = L && toSvg(svg, st.getBoundingClientRect());
+        if (bx) { L.y1 = Math.min(L.y1, bx[1]); L.y2 = Math.max(L.y2, bx[3]); L.right = Math.max(L.right, bx[2]); }
+      }
+      lines.push(...ls.values());
+    }
+    return lines.length ? { fp: fingerprint(host), lines, n: els.length } : null;   // not drawn yet: try again next frame
+  }
+  function geoOk(geo) {
+    return geo.lines.every(L => L.svg.isConnected && (!L.rect || L.rect.isConnected) && L.els[0].g.isConnected);
+  }
+  function drawCover(r, thr) {
+    let any = false;
+    for (const L of r.geo.lines) {
+      let cut = L.right, hid = false;
+      for (const e of L.els) {
+        if (e.beat < thr - 1e-6) hid = true;
+        else cut = Math.min(cut, e.x1 - 1.5);   // the box ends just before the first note still to be seen
+      }
+      if (hid && cut > L.x1) { paint(L, L.x1 - 2, L.y1 - 3, cut, L.y2 + 3); any = true; }
+      else if (L.rect) L.rect.setAttribute('width', '0');
+    }
+    r.drawn = any;
+    if (any && r.used == null) r.used = coverLead;
+  }
+  function paint(L, x1, y1, x2, y2) {
+    if (!L.rect || !L.rect.isConnected) {
+      const svg = L.svg;
+      let g = [...svg.children].find(c => c.classList && c.classList.contains('sr4-cover'));
+      if (!g) {
+        g = document.createElementNS(SVGNS, 'g');
+        g.setAttribute('class', 'sr4-cover');
+        g.setAttribute('pointer-events', 'none');
+        g.setAttribute('stroke', 'none');   // abcjs's picture strokes everything by default
+        // On top of the notes, but under SRF's cursor when the cursor comes after them.
+        let c = svg.querySelector('.abcjs-cursor');
+        while (c && c.parentNode !== svg) c = c.parentNode;
+        const notes = svg.querySelectorAll('g.abcjs-note,g.abcjs-rest'), last = notes[notes.length - 1];
+        svg.insertBefore(g, c && last && (last.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) ? c : null);
+      }
+      L.rect = document.createElementNS(SVGNS, 'rect');
+      L.rect.setAttribute('fill', COVER_FILL);
+      L.rect.setAttribute('rx', '3');
+      g.appendChild(L.rect);
+    }
+    L.rect.setAttribute('x', x1.toFixed(1));
+    L.rect.setAttribute('y', y1.toFixed(1));
+    L.rect.setAttribute('width', Math.max(0, x2 - x1).toFixed(1));
+    L.rect.setAttribute('height', Math.max(0, y2 - y1).toFixed(1));
+  }
+  function clearCover(r) {
+    document.querySelectorAll('.sr4-cover').forEach(g => g.remove());
+    if (r && r.geo) r.geo.lines.forEach(L => { L.rect = null; });
+    if (r) { r.drawn = false; r.thr = null; }
+  }
+  // SRF's cursor, logged at every move with the clock's beat number (to check the clock against SRF later).
+  function watchCursor(r, now) {
+    let c = null;
+    for (const x of document.querySelectorAll('.abcjs-cursor')) if (cursorShown(x)) { c = x; break; }
+    if (!c) { if (r.cur && !r.curOff) r.curOff = now; return; }
+    r.curOff = 0;
+    const svg = c.ownerSVGElement || c.closest('svg');
+    const base = (svg || r.host || document.body).getBoundingClientRect(), rc = c.getBoundingClientRect();
+    const x = Math.round(rc.left - base.left), y = Math.round(rc.top - base.top);
+    const line = svg && r.host ? [...r.host.querySelectorAll('svg')].indexOf(svg) : -1;
+    if (r.cur && Math.abs(x - r.cur[0]) < 2 && Math.abs(y - r.cur[1]) < 2 && line === r.cur[2]) return;
+    r.cur = [x, y, line];
+    if (r.moves++ < 400) send('cursor-move', { x, y, svg: line, beat: r.t0 == null ? null : +((now - r.t0) / r.p).toFixed(3) });
+  }
+  function endRun(reason) {
+    const r = run;
+    if (!r) return;
+    run = null;
+    clearCover(r);
+    r.end = reason;
+    r.endBeat = r.t0 == null ? null : +((performance.now() - r.t0) / r.p).toFixed(2);
+    r.endedAt = performance.now();
+    lastRun = r;
+    send('run-end', runSummary(r));
+  }
+  // What goes into the take's file: coverBeats = the lead that was used (null = nothing was covered).
+  function runSummary(r) {
+    return {
+      coverBeats: r.used, setting: r.setting, changes: r.changes,
+      clock: r.t0 == null ? null : { from: 'count-in', beatSec: +(r.p / 1000).toFixed(4), bpm: +(60000 / r.p).toFixed(2),
+        downbeat: Math.round(performance.timeOrigin + r.t0), beatsPerBar: r.bpb, countInBeats: r.dots, ticks: r.ticks.length },
+      totalBeats: r.total || null, endBeat: r.endBeat, end: r.end || null, skipped: r.skip || null
+    };
+  }
+  function checkCoverGeo() {   // SRF redrew or erased part of the score: measure again
+    if (run && run.geo && run.host && fingerprint(run.host) !== run.geo.fp) run.geo = null;
+  }
+
   // ---------- SRF's score dialog ----------
   let dlgOn = false, dlgSent = false, dlgText = '';
   function findDialog() {
@@ -304,7 +600,7 @@
       dlgText = '';
       return;
     }
-    if (!dlgOn) { dlgOn = true; send('result-open', {}); }
+    if (!dlgOn) { dlgOn = true; endRun('result'); send('result-open', {}); }
     if (dlgSent) return;
     const prep = dlg.querySelector('.preparing-results');
     if (prep && visible(prep)) return;   // SRF is still computing
@@ -315,6 +611,8 @@
     const r = readResult(dlg, text);
     r.fresh = runSinceResult;
     runSinceResult = false;
+    r.cover = lastRun && !lastRun.reported && performance.now() - lastRun.endedAt < 120000 ? runSummary(lastRun) : null;
+    if (r.cover) lastRun.reported = true;
     send('result', r);
     if (!diagSent) setTimeout(() => { if (!diagSent) sendDiag(); }, 200);
   }
@@ -413,7 +711,7 @@
   }, true);
   let lastPath = location.pathname;
   function checkRoute() {
-    if (location.pathname !== lastPath) { lastPath = location.pathname; send('route', { path: lastPath }); }
+    if (location.pathname !== lastPath) { lastPath = location.pathname; endRun('route'); send('route', { path: lastPath }); }
   }
 
   // ---------- MIDI backup ----------
@@ -449,7 +747,7 @@
   }
 
   // ---------- status pill ----------
-  const pill = { host: null, dot: null, text: null, hidden: false };
+  const pill = { host: null, dot: null, text: null, chip: null, hidden: false };
   function makePill() {
     const host = document.createElement('div');
     host.id = 'sr4-pill-host';
@@ -460,16 +758,27 @@
       + '.p:hover{opacity:1}.d{width:9px;height:9px;border-radius:50%;background:#999;flex:none}'
       + '.ok .d{background:#2b8a55}.rec .d{background:#cf3434;animation:b 1s infinite}.bad .d{background:#cf3434}.warn .d{background:#d99a1e}'
       + '.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.x{color:#999;padding:0 4px;font-size:13px}.x:hover{color:#333}'
+      + '.c{flex:none;white-space:nowrap;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid #cfcfcf;background:#fff;color:#555}'
+      + '.c:hover{border-color:#888}.c.on{background:#2f64d6;border-color:#2f64d6;color:#fff}'
       + '@keyframes b{50%{opacity:.25}}</style>'
-      + '<div class="p" title="초견 녹음기: 눌러서 녹음기 열기"><span class="d"></span><span class="t">녹음기 확인 중</span><span class="x" title="이 페이지에서 숨기기">×</span></div>';
+      + '<div class="p" title="초견 녹음기: 눌러서 녹음기 열기"><span class="d"></span><span class="t">녹음기 확인 중</span>'
+      + '<span class="c" title="미리 읽기 가리개. 누를 때마다 끔 → 0박 → 1박 앞 → 2박 앞. 0박: 박이 시작될 때 그 박의 음표를 가려요. REC로 칠 때만 가려요.">가리개 끔</span>'
+      + '<span class="x" title="이 페이지에서 숨기기">×</span></div>';
     const box = root.querySelector('.p');
     box.addEventListener('click', e => {
       e.stopPropagation();
       if (e.target.classList.contains('x')) { pill.hidden = true; host.remove(); return; }
+      if (e.target.classList.contains('c')) { setLead(LEADS[(LEADS.indexOf(coverLead) + 1) % LEADS.length], true); return; }
       send('open-recorder', {});
     });
-    pill.host = host; pill.box = box; pill.text = root.querySelector('.t');
+    pill.host = host; pill.box = box; pill.text = root.querySelector('.t'); pill.chip = root.querySelector('.c');
+    updateChip();
     (document.body || document.documentElement).appendChild(host);
+  }
+  function updateChip() {
+    if (!pill.chip) return;
+    pill.chip.textContent = leadText(coverLead);
+    pill.chip.className = 'c' + (coverLead == null ? '' : ' on');
   }
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   function updatePill(st) {
@@ -519,10 +828,11 @@
   // ---------- run ----------
   function tickAll() {
     if (dead) return;
-    try { checkPrep(); checkCursor(); checkSheet(); checkDialog(); checkRoute(); } catch (e) { console.warn('[sr4]', e); }
+    try { checkPrep(); checkCursor(); checkSheet(); checkDialog(); checkRoute(); checkCoverGeo(); } catch (e) { console.warn('[sr4]', e); }
   }
   timers.push(setInterval(tickAll, 250));
   timers.push(setInterval(ping, 2000));
+  loadCover();
   tickAll();
   ping();
 })();

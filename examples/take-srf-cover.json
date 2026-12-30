@@ -1,0 +1,699 @@
+{
+ "recorder": "sr-4",
+ "version": "4.2.0",
+ "midi": "piano_20261230_091008.mid",
+ "take": {
+  "start": "2026-12-30T09:10:08.653+00:00",
+  "startEpochMs": 1798621808653,
+  "durSec": 1.367,
+  "notes": 8,
+  "endReason": "silence",
+  "device": "?",
+  "gapSec": 9.3
+ },
+ "graded": true,
+ "attempt": 1,
+ "coverBeats": 0,
+ "cover": {
+  "coverBeats": 0,
+  "setting": 0,
+  "changes": [],
+  "clock": {
+   "from": "count-in",
+   "beatSec": 0.4,
+   "bpm": 150,
+   "downbeat": 1798621808631,
+   "beatsPerBar": 4,
+   "countInBeats": 4,
+   "ticks": 4,
+   "downbeatSec": -0.022
+  },
+  "totalBeats": 16,
+  "endBeat": 16.73,
+  "end": "result",
+  "skipped": null
+ },
+ "sheet": {
+  "id": "sb3c55adf",
+  "seq": 6,
+  "firstSeen": "2026-12-30T09:10:03.573+00:00",
+  "header": {
+   "key": "1 sharp",
+   "time": "4/4",
+   "tempo": "",
+   "bars": 4,
+   "voices": 2,
+   "notes": 20,
+   "svgs": 2
+  },
+  "settings": {
+   "level": 4,
+   "time": "4/4",
+   "key": "A",
+   "measures": 4,
+   "bpm": 150
+  },
+  "abc": "X:1\nM:4/4\nL:1/8\n%%staves {(RH) (LH)}\nV:RH\nK:G clef=treble\nB2 d2 g4 | a b c' d' b4 |\nc'2 b2 a2 g2 | g8 |]\nV:LH\nK:G clef=bass\nG,4 D,4 | C,4 D,4 |\nE,4 D,4 | G,,8 |]\n",
+  "abcFrom": "vue:RenderAbc.src",
+  "props": {
+   "staffwidth": 700,
+   "label": "Sight Reading Exercise for Piano , Sight Reading Factory 4 level, 4 4 time, key of A, 4 measures at 150 beats per minute"
+  },
+  "noteFormat": [
+   "dataIndex",
+   "line",
+   "measure",
+   "voice",
+   "noteInMeasure",
+   "duration(whole=1)",
+   "pitches(abc, z=rest, chord a+b)",
+   "accidentals"
+  ],
+  "notes": [
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.25,
+    "B",
+    ""
+   ],
+   [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0.25,
+    "d",
+    ""
+   ],
+   [
+    2,
+    0,
+    0,
+    0,
+    2,
+    0.5,
+    "g",
+    ""
+   ],
+   [
+    3,
+    0,
+    1,
+    0,
+    0,
+    0.125,
+    "a",
+    ""
+   ],
+   [
+    4,
+    0,
+    1,
+    0,
+    1,
+    0.125,
+    "b",
+    ""
+   ],
+   [
+    5,
+    0,
+    1,
+    0,
+    2,
+    0.125,
+    "c'",
+    ""
+   ],
+   [
+    6,
+    0,
+    1,
+    0,
+    3,
+    0.125,
+    "d'",
+    ""
+   ],
+   [
+    7,
+    0,
+    1,
+    0,
+    4,
+    0.5,
+    "b",
+    ""
+   ],
+   [
+    8,
+    0,
+    0,
+    1,
+    0,
+    0.5,
+    "G,",
+    ""
+   ],
+   [
+    9,
+    0,
+    0,
+    1,
+    1,
+    0.5,
+    "D,",
+    ""
+   ],
+   [
+    10,
+    0,
+    1,
+    1,
+    0,
+    0.5,
+    "C,",
+    ""
+   ],
+   [
+    11,
+    0,
+    1,
+    1,
+    1,
+    0.5,
+    "D,",
+    ""
+   ],
+   [
+    12,
+    1,
+    2,
+    0,
+    0,
+    0.25,
+    "c'",
+    ""
+   ],
+   [
+    13,
+    1,
+    2,
+    0,
+    1,
+    0.25,
+    "b",
+    ""
+   ],
+   [
+    14,
+    1,
+    2,
+    0,
+    2,
+    0.25,
+    "a",
+    ""
+   ],
+   [
+    15,
+    1,
+    2,
+    0,
+    3,
+    0.25,
+    "g",
+    ""
+   ],
+   [
+    16,
+    1,
+    3,
+    0,
+    0,
+    1,
+    "g",
+    ""
+   ],
+   [
+    17,
+    1,
+    2,
+    1,
+    0,
+    0.5,
+    "E,",
+    ""
+   ],
+   [
+    18,
+    1,
+    2,
+    1,
+    1,
+    0.5,
+    "D,",
+    ""
+   ],
+   [
+    19,
+    1,
+    3,
+    1,
+    0,
+    1,
+    "G,,",
+    ""
+   ]
+  ]
+ },
+ "result": {
+  "at": "2026-12-30T09:10:16.324+00:00",
+  "atSec": 7.672,
+  "total": 77,
+  "counts": {
+   "correct": 11,
+   "wrong": 2,
+   "missing": 4,
+   "earlyLate": 3
+  },
+  "items": [
+   {
+    "cls": "assessment-score-item result good-note label value",
+    "text": "Correct Notes 11"
+   },
+   {
+    "cls": "assessment-score-item result wrong-note label value",
+    "text": "Wrong Notes 2"
+   },
+   {
+    "cls": "assessment-score-item result missing label value",
+    "text": "Missing Notes 4"
+   },
+   {
+    "cls": "assessment-score-item result rhythm-error label value",
+    "text": "Played early or late 3"
+   }
+  ],
+  "text": "Your Score: 77%\nCorrect Notes11\nWrong Notes2\nMissing Notes4\nPlayed early or late3\nRetry ExerciseAnother Exercise",
+  "ok": true,
+  "bad": false,
+  "dialogClasses": [
+   "score-details",
+   "score-total",
+   "score-ok",
+   "assessment-score-item",
+   "result",
+   "good-note",
+   "label",
+   "value",
+   "wrong-note",
+   "missing",
+   "rhythm-error"
+  ],
+  "errorFormat": [
+   "measure",
+   "beat",
+   "kind(wrong|missing|rhythm)",
+   "detail(pitch or start-late/end-early/...)",
+   "dataIndex"
+  ],
+  "errors": [
+   [
+    1,
+    2,
+    "wrong",
+    "",
+    3
+   ],
+   [
+    2,
+    1,
+    "missing",
+    "C5",
+    10
+   ],
+   [
+    3,
+    4,
+    "rhythm",
+    "start-late",
+    12
+   ]
+  ]
+ },
+ "events": [
+  [
+   -18.48,
+   "countin",
+   {
+    "text": "1234"
+   }
+  ],
+  [
+   -18.48,
+   "beat",
+   {
+    "passed": 0,
+    "cur": "1"
+   }
+  ],
+  [
+   -18.333,
+   "beat",
+   {
+    "passed": 1,
+    "cur": "2"
+   }
+  ],
+  [
+   -18.183,
+   "beat",
+   {
+    "passed": 2,
+    "cur": "3"
+   }
+  ],
+  [
+   -18.033,
+   "beat",
+   {
+    "passed": 3,
+    "cur": "4"
+   }
+  ],
+  [
+   -17.878,
+   "clock",
+   {
+    "beatSec": 0.1504,
+    "bpm": 399,
+    "beatsPerBar": 4,
+    "countInBeats": 4,
+    "ticks": 3,
+    "downbeat": 1798621790771
+   }
+  ],
+  [
+   -17.878,
+   "countin-end"
+  ],
+  [
+   -17.73,
+   "run-end",
+   {
+    "end": "result",
+    "endBeat": 1.01
+   }
+  ],
+  [
+   -17.73,
+   "result-open"
+  ],
+  [
+   -16.729,
+   "result",
+   {
+    "total": 0,
+    "fresh": true
+   }
+  ],
+  [
+   -15.48,
+   "result-closed"
+  ],
+  [
+   -15.479,
+   "sheet",
+   {
+    "id": "se6e4d035",
+    "seq": 5
+   }
+  ],
+  [
+   -5.079,
+   "sheet",
+   {
+    "id": "sb3c55adf",
+    "seq": 6
+   }
+  ],
+  [
+   -2.081,
+   "countin",
+   {
+    "text": "1234"
+   }
+  ],
+  [
+   -2.08,
+   "beat",
+   {
+    "passed": 0,
+    "cur": ""
+   }
+  ],
+  [
+   -1.622,
+   "beat",
+   {
+    "passed": 1,
+    "cur": ""
+   }
+  ],
+  [
+   -1.581,
+   "cursor-on"
+  ],
+  [
+   -1.579,
+   "cursor-move",
+   {
+    "x": 70,
+    "y": 18,
+    "svg": 0
+   }
+  ],
+  [
+   -1.222,
+   "beat",
+   {
+    "passed": 2,
+    "cur": ""
+   }
+  ],
+  [
+   -0.821,
+   "beat",
+   {
+    "passed": 3,
+    "cur": ""
+   }
+  ],
+  [
+   -0.422,
+   "clock",
+   {
+    "beatSec": 0.4,
+    "bpm": 150,
+    "beatsPerBar": 4,
+    "countInBeats": 4,
+    "ticks": 4,
+    "downbeat": 1798621808631,
+    "cover": 0
+   }
+  ],
+  [
+   -0.422,
+   "beat",
+   {
+    "passed": 4,
+    "cur": ""
+   }
+  ],
+  [
+   0.088,
+   "countin-end"
+  ],
+  [
+   0.388,
+   "cursor-move",
+   {
+    "x": 105,
+    "y": 18,
+    "svg": 0,
+    "beat": 1.023
+   }
+  ],
+  [
+   0.788,
+   "cursor-move",
+   {
+    "x": 140,
+    "y": 18,
+    "svg": 0,
+    "beat": 2.023
+   }
+  ],
+  [
+   1.188,
+   "cursor-move",
+   {
+    "x": 175,
+    "y": 18,
+    "svg": 0,
+    "beat": 3.024
+   }
+  ],
+  [
+   1.588,
+   "cursor-move",
+   {
+    "x": 210,
+    "y": 18,
+    "svg": 0,
+    "beat": 4.023
+   }
+  ],
+  [
+   1.988,
+   "cursor-move",
+   {
+    "x": 245,
+    "y": 18,
+    "svg": 0,
+    "beat": 5.024
+   }
+  ],
+  [
+   2.388,
+   "cursor-move",
+   {
+    "x": 280,
+    "y": 18,
+    "svg": 0,
+    "beat": 6.023
+   }
+  ],
+  [
+   2.788,
+   "cursor-move",
+   {
+    "x": 315,
+    "y": 18,
+    "svg": 0,
+    "beat": 7.023
+   }
+  ],
+  [
+   3.188,
+   "cursor-move",
+   {
+    "x": 350,
+    "y": 18,
+    "svg": 0,
+    "beat": 8.023
+   }
+  ],
+  [
+   3.588,
+   "cursor-move",
+   {
+    "x": 385,
+    "y": 18,
+    "svg": 0,
+    "beat": 9.023
+   }
+  ],
+  [
+   3.988,
+   "cursor-move",
+   {
+    "x": 420,
+    "y": 18,
+    "svg": 0,
+    "beat": 10.023
+   }
+  ],
+  [
+   4.388,
+   "cursor-move",
+   {
+    "x": 455,
+    "y": 18,
+    "svg": 0,
+    "beat": 11.023
+   }
+  ],
+  [
+   4.788,
+   "cursor-move",
+   {
+    "x": 490,
+    "y": 18,
+    "svg": 0,
+    "beat": 12.023
+   }
+  ],
+  [
+   5.188,
+   "cursor-move",
+   {
+    "x": 525,
+    "y": 18,
+    "svg": 0,
+    "beat": 13.023
+   }
+  ],
+  [
+   5.587,
+   "cursor-move",
+   {
+    "x": 560,
+    "y": 18,
+    "svg": 0,
+    "beat": 14.022
+   }
+  ],
+  [
+   5.988,
+   "cursor-move",
+   {
+    "x": 595,
+    "y": 18,
+    "svg": 0,
+    "beat": 15.023
+   }
+  ],
+  [
+   6.669,
+   "cursor-off"
+  ],
+  [
+   6.669,
+   "run-end",
+   {
+    "end": "result",
+    "coverBeats": 0,
+    "endBeat": 16.73
+   }
+  ],
+  [
+   6.669,
+   "result-open"
+  ],
+  [
+   7.672,
+   "result",
+   {
+    "total": 77,
+    "fresh": true
+   }
+  ]
+ ]
+}

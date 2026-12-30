@@ -1,6 +1,7 @@
 // End-to-end test of the sr-4 extension against a mock SRF page (real Vue 3 + real abcjs).
 // Run: node test/run-test.js (needs the playwright package and its Chromium). Extension folder: $SR4_EXT,
-// else ../extension next to this folder. Writes sample-take.json, sample-diag.json and screenshots to test/out/.
+// else ../extension next to this folder. Writes sample-take.json, sample-take-cover.json, sample-diag.json and
+// screenshots (cover-*.png: the look-ahead cover mid-run) to test/out/.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), os = require('os');
 const EXT = process.env.SR4_EXT || ['../extension', '../srf-recorder', '../ext/srf-recorder'].map(p => path.resolve(__dirname, p)).find(p => fs.existsSync(path.join(p, 'manifest.json')));
@@ -11,8 +12,12 @@ const ABC = {
   a: `X:1\nT:\nM:4/4\nL:1/8\nQ:1/4=50\nK:A\nV:1 clef=treble\nV:2 clef=bass\n[V:1] c2 e2 A4 | c d e f a4 | c'2 b2 a2 g2 | a8 |]\n[V:2] A,,4 E,4 | F,,4 D,4 | E,,4 E,4 | A,,8 |]\n`,
   b: `X:1\nT:\nM:6/8\nL:1/16\nQ:3/8=40\nK:F\nV:1 clef=treble\nV:2 clef=bass\n[V:1] f3 g a2 c'4 z2 | b6 a4 g2 | f12 |]\n[V:2] F,6 C,6 | D,6 B,,6 | F,,12 |]\n`,
   c: `X:1\nT:\nM:3/4\nL:1/4\nK:Em\nV:1 clef=treble\nV:2 clef=bass\n[V:1] e g b | ^d2 e | B3 |]\n[V:2] E, B,, G,, | B,,2 E, | E,,3 |]\n`,
-  d: `X:1\nT:\nM:4/4\nL:1/4\nK:C\nc d e f | g a b c' | c'4 |]\n`
+  d: `X:1\nT:\nM:4/4\nL:1/4\nK:C\nc d e f | g a b c' | c'4 |]\n`,
+  // laid out like SRF's: one block per hand, two lines of two bars each
+  e: `X:1\nM:4/4\nL:1/8\n%%staves {(RH) (LH)}\nV:RH\nK:G clef=treble\nB2 d2 g4 | a b c' d' b4 |\nc'2 b2 a2 g2 | g8 |]\nV:LH\nK:G clef=bass\nG,4 D,4 | C,4 D,4 |\nE,4 D,4 | G,,8 |]\n`
 };
+// where each note of sheet E starts, in beats from bar 1 (per hand, in order)
+const ONSETS_E = { 0: [0, 1, 2, 4, 4.5, 5, 5.5, 6, 8, 9, 10, 11, 12], 1: [0, 2, 4, 6, 8, 10, 12] };
 const check = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) process.exitCode = 1; };
 
 (async () => {
@@ -35,7 +40,7 @@ const check = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if
   await rec.waitForFunction(() => window.__sr4test);
   await rec.evaluate(async () => { await __sr4test.useOpfs(); __sr4test.settings.maxWait = 3; __sr4test.settings.silence = 1; });
 
-  const srf = await ctx.newPage();
+  let srf = await ctx.newPage();
   srf.on('console', m => { if (/sr4|error/i.test(m.text())) console.log('[srf]', m.text()); });
   await srf.goto('https://www.sightreadingfactory.com/practice/sr/play');
   const nA = await srf.evaluate(abc => mock.newSheet(abc), ABC.a);
@@ -192,6 +197,91 @@ const check = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if
     const b = (JSON.parse(diagText).srf || {}).buttons || [];
     check(Array.isArray(b) && !b.some(l => /Hi Tester|Account|@/.test(l)), 'diag leaves out account-area labels and e-mail-like labels: ' + JSON.stringify(b));
   }
+  // ---------- look-ahead cover (가리개) ----------
+  {
+    const old = all.map(([, j]) => j);
+    check(old.every(j => j.coverBeats === null), 'takes without the cover have coverBeats null');
+    const before = new Set(files);
+    const nSheets = (await rec.evaluate(() => __sr4test.state())).sheets;
+    const cov = async () => (await rec.evaluate(() => chrome.storage.local.get('sr4-cover')))['sr4-cover'];
+    check((await cov()) == null, 'the cover is off by default');
+    await srf.close();   // one SRF tab at a time, as in practice
+    const pg = await ctx.newPage();
+    pg.on('console', m => { if (/sr4|error/i.test(m.text())) console.log('[srf2]', m.text()); });
+    await pg.goto('https://www.sightreadingfactory.com/practice/sr/play');
+    await pg.evaluate(() => { mock.st.oneSvg = true; mock.st.label = mock.LABEL(150); });
+    await pg.evaluate(abc => mock.newSheet(abc), ABC.e);
+    await sleep(2600);
+    const pages = ctx.pages().length;
+    const chip = await pg.evaluate(() => { const r = document.getElementById('sr4-pill-host').getBoundingClientRect(); return { x: r.right - 52, y: r.y + r.height / 2 }; });
+    await pg.mouse.click(chip.x, chip.y);
+    await sleep(400);
+    check((await cov()) === 0 && ctx.pages().length === pages, 'the pill chip turns the cover on (0 beats) without opening the recorder: ' + (await cov()));
+    await pg.screenshot({ path: path.join(OUT, 'cover-chip.png'), clip: { x: 0, y: 740, width: 480, height: 60 } });
+
+    // run 1: lead 0, one picture per line (like SRF), tempo in the label matches (150 = 400 ms a beat)
+    const P1 = 400;
+    const T1 = await pg.evaluate(p => mock.runReal(p, 600, 16), P1);
+    const s1p = pg.evaluate(([T, p, o]) => mock.sampleCover(T, p, 0, null, -2, 15, o), [T1, P1, ONSETS_E]);
+    await pg.evaluate(t => mock.waitUntil(t), T1 + 20);
+    await play([67, 71, 74, 79, 81, 83, 84, 86], 140);
+    await pg.evaluate(t => mock.waitUntil(t), T1 + 6.5 * P1);
+    await pg.screenshot({ path: path.join(OUT, 'cover-0beat.png'), clip: { x: 0, y: 40, width: 1280, height: 400 } });
+    const s1 = await s1p;
+    check(s1.samples === 18 && s1.bad.length === 0, `lead 0: each beat covered when it starts, nothing in the count-in (${s1.samples} checks, wrong: ${JSON.stringify(s1.bad.slice(0, 6))})`);
+    check(s1.rects >= 2 && s1.sig === 0 && s1.order, `cover spans both lines, leaves clefs and signatures, is drawn over the notes (boxes ${s1.rects}, signatures covered ${s1.sig})`);
+    await pg.evaluate(t => mock.waitUntil(t), T1 + 16.4 * P1);
+    await pg.evaluate(() => mock.grade({ total: 77, correct: 11, wrong: 2, missing: 4, rhythm: 3 }));
+    await sleep(1500);
+    check((await pg.evaluate(() => mock.coverRects())) === 0, 'the cover is gone when the score dialog opens');
+
+    // run 2: lead 2 set from storage, one picture for both lines, stale tempo label (50) while SRF plays 120; turned off at beat 12
+    await rec.evaluate(() => chrome.storage.local.set({ 'sr4-cover': 2 }));
+    await pg.evaluate(async () => { mock.closeDialog(); mock.st.oneSvg = false; mock.st.label = mock.LABEL(50); await mock.retry(); });
+    await sleep(800);
+    const P2 = 500;
+    const T2 = await pg.evaluate(p => mock.runReal(p, 400, 16), P2);
+    const s2p = pg.evaluate(([T, p, o]) => mock.sampleCover(T, p, 2, 12, -2, 15, o), [T2, P2, ONSETS_E]);
+    await pg.evaluate(t => mock.waitUntil(t), T2 + 20);
+    await play([67, 71, 74, 79, 81], 140);
+    await pg.evaluate(t => mock.waitUntil(t), T2 + 3.5 * P2);
+    await pg.screenshot({ path: path.join(OUT, 'cover-2beat.png'), clip: { x: 0, y: 40, width: 1280, height: 400 } });
+    await pg.evaluate(t => mock.waitUntil(t), T2 + 12.2 * P2);
+    await rec.evaluate(() => chrome.storage.local.set({ 'sr4-cover': null }));
+    const s2 = await s2p;
+    check(s2.samples === 18 && s2.bad.length === 0, `lead 2 with a stale tempo label, off from beat 12 (${s2.samples} checks, wrong: ${JSON.stringify(s2.bad.slice(0, 6))})`);
+    await pg.evaluate(t => mock.waitUntil(t), T2 + 16.4 * P2);
+    await pg.evaluate(() => mock.grade({ total: 60, correct: 5, wrong: 0, missing: 15, rhythm: 0 }));
+    await sleep(1500);
+    const st2 = await rec.evaluate(() => __sr4test.state());
+    check(st2.sheets === nSheets + 1, 'the covered runs and the redraw stay one sheet: ' + (st2.sheets - nSheets));
+
+    const files2 = await rec.evaluate(() => __sr4test.files());
+    const added = files2.filter(f => !before.has(f));
+    const js = [];
+    for (const f of added.filter(f => f.endsWith('-srf.json'))) js.push(await read(f));
+    const c0 = js.find(j => j.graded && j.coverBeats === 0), c2 = js.find(j => j.graded && j.coverBeats === 2);
+    check(!!c0 && !!c2, 'covered takes recorded with coverBeats 0 and 2: ' + JSON.stringify(js.map(j => j.coverBeats)));
+    if (c0) {
+      const k = c0.cover.clock || {};
+      check(c0.cover.setting === 0 && c0.cover.changes.length === 0 && c0.cover.end === 'result' && k.beatSec === 0.4 && k.beatsPerBar === 4 && k.countInBeats === 4 && k.ticks === 4,
+        'run 1 cover details (clock from the count-in, 150 bpm): ' + JSON.stringify(c0.cover));
+      check(Math.abs(k.downbeatSec) < 0.15, 'bar 1 starts at the first note (downbeatSec ' + k.downbeatSec + ')');
+      const mv = c0.events.filter(e => e[1] === 'cursor-move' && e[2] && e[2].beat >= -0.5).map(e => e[2].beat);
+      check(mv.length >= 15 && mv.every(b => Math.abs(b - Math.round(b)) < 0.06), 'SRF cursor moves fall on the clock\'s beats: ' + mv.join(','));
+      check(c0.sheet.notes.length === 20 && c0.sheet.abc === ABC.e, 'the cover is not read as notes (20 notes and rests, ABC intact)');
+      const mid = c0.midi && await rec.evaluate(async n => new TextDecoder().decode(new Uint8Array(await (await (await (await navigator.storage.getDirectory()).getFileHandle(n)).getFile()).arrayBuffer())), c0.midi);
+      check(!!mid && /cover=0/.test(mid), 'MIDI text says cover=0');
+      fs.writeFileSync(path.join(OUT, 'sample-take-cover.json'), JSON.stringify(c0, null, 1));
+    }
+    if (c2) {
+      const k = c2.cover.clock || {};
+      check(c2.cover.changes.length === 1 && c2.cover.changes[0][1] === null && Math.abs(c2.cover.changes[0][0] - 12.2) < 0.2 && Math.abs(k.beatSec - 0.5) < 0.005,
+        'run 2: turned off at beat 12, clock 0.5 s from the count-in, not the label: ' + JSON.stringify(c2.cover));
+    }
+    srf = pg;
+  }
+
   await rec.screenshot({ path: path.join(OUT, 'recorder.png'), fullPage: true });
   await srf.screenshot({ path: path.join(OUT, 'srf.png') });
 

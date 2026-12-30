@@ -7,16 +7,20 @@
 </head><body><nav class="site-nav"><button>Hi Tester</button></nav><div class="header-account"><button>Account</button></div><button class="plain-btn">tester@example.com</button><div id="app"></div>
 <script>
 const { createApp, defineComponent, h, ref, reactive, onMounted, watch } = Vue;
-const st = reactive({ abc: '', prep: 0, prepOn: false, dlg: 0, result: null, rev: 0 });
+const LABEL = bpm => `Sight Reading Exercise for Piano , Sight Reading Factory 4 level, 4 4 time, key of A, 4 measures at ${bpm} beats per minute`;
+const st = reactive({ abc: '', prep: 0, prepOn: false, prepStyle: 'cur', passed: 0, dlg: 0, result: null, rev: 0, oneSvg: false, label: LABEL(50) });
 const RenderAbc = defineComponent({ __name: 'RenderAbc', props: { src: String, staffwidth: Number, label: String },
   setup(props) {
     const el = ref(null);
-    const draw = () => { if (el.value && props.src) ABCJS.renderAbc(el.value, props.src, { add_classes: true, responsive: 'resize', staffwidth: props.staffwidth }); };
+    const draw = () => { if (el.value && props.src) ABCJS.renderAbc(el.value, props.src, { add_classes: true, responsive: 'resize', staffwidth: props.staffwidth, oneSvgPerLine: st.oneSvg }); };
     onMounted(draw);
     watch(() => [props.src, st.rev], draw, { flush: 'post' });
     return () => h('div', { class: 'render-abc', ref: el });
   } });
-const PrepBeats = () => st.prepOn ? h('div', { class: 'prep-beats' }, [h('div', { class: 'prep-beat-list' }, [1, 2, 3, 4].map(i => h('span', { class: i === st.prep ? 'current-prep-beat' : (i < st.prep ? 'beat-passed' : '') }, String(i))))]) : null;
+// Two count-in styles: 'cur' (made up first: current beat marked) and 'passed' (as on the real page, 12/30 recording:
+// the four dots show about 3 s early, then one more dot is marked passed at each count-in beat).
+const PrepBeats = () => st.prepOn ? h('div', { class: 'prep-beats' }, [h('div', { class: 'prep-beat-list' }, [1, 2, 3, 4].map(i => h('span', { class: st.prepStyle === 'passed'
+  ? (i <= st.passed ? 'beat-passed' : '') : (i === st.prep ? 'current-prep-beat' : (i < st.prep ? 'beat-passed' : '')) }, String(i))))]) : null;
 const Dialog = () => !st.dlg ? null : h('div', { class: 'assessment-score-dialog', role: 'dialog' }, st.dlg === 1
   ? [h('div', { class: 'preparing-results' }, 'Preparing results...')]
   : [h('div', { class: 'score-details' }, [
@@ -26,13 +30,57 @@ const Dialog = () => !st.dlg ? null : h('div', { class: 'assessment-score-dialog
      h('button', { title: 'Retry this exercise.' }, 'Retry Exercise'), h('button', {}, 'Another Exercise')]);
 const Page = defineComponent({ setup() { return () => h('div', { class: 'page' }, [
   h('div', { class: 'toolbar' }, [h('button', { 'aria-label': 'Record' }, 'REC'), h('button', { title: 'Stop Exercise' }, 'STOP')]),
-  h(PrepBeats), h('div', { class: 'score-scroll' }, [h(RenderAbc, { src: st.abc, staffwidth: 700, label: 'Sight Reading Exercise for Piano , Sight Reading Factory 4 level, 4 4 time, key of A, 4 measures at 50 beats per minute' })]), h(Dialog)]); } });
+  h(PrepBeats), h('div', { class: 'score-scroll' }, [h(RenderAbc, { src: st.abc, staffwidth: 700, label: st.label })]), h(Dialog)]); } });
 let app = createApp(Page);
 app.mount('#app');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = t => new Promise(r => setTimeout(r, Math.max(0, t - performance.now())));
 const svg = () => document.querySelector('.render-abc svg');
 window.mock = {
-  st,
+  st, LABEL,
+  // A REC run shaped like SRF's: count-in dots, count-in beats every p ms, bar 1 one beat after the last one, the cursor
+  // moving at every beat, the dots going away just after bar 1 starts. Returns bar 1's start time at once.
+  runReal(p, wait, beats) {
+    const t1 = performance.now() + wait, T0 = t1 + 4 * p;
+    (async () => {
+      st.prepStyle = 'passed'; st.passed = 0; st.prepOn = true;
+      for (let i = 1; i <= 4; i++) { await until(t1 + (i - 1) * p); st.passed = i; if (i === 1) setTimeout(() => this.cursorOn(), 0.1 * p); }
+      await until(T0 + 0.25 * p); st.prepOn = false; st.passed = 0; st.prepStyle = 'cur';
+    })();
+    (async () => {
+      for (let k = 0; k < beats; k++) { await until(T0 + k * p); this.cursorMove(40 + 20 * k); }
+      await until(T0 + (beats + 0.15) * p); this.cursorOff();
+    })();
+    return T0;
+  },
+  // Checks the cover at the middle of each beat k: a note must be covered exactly when it starts before beat k+1+lead
+  // (none during the count-in, none from beat offFrom on). Clefs and signatures are never covered.
+  sampleCover(T0, p, lead, offFrom, kFrom, kTo, onsets) {
+    return new Promise(done => {
+      const out = { samples: 0, bad: [], sig: 0, order: true, rects: 0 };
+      const els = [...document.querySelectorAll('.render-abc g.abcjs-note,.render-abc g.abcjs-rest')];
+      const num = (c, k) => { const m = new RegExp('abcjs-' + k + '(\\d+)(\\s|$)').exec(c); return m ? +m[1] : 0; };
+      const on = new Map(), byV = new Map();
+      els.forEach(g => { const c = g.getAttribute('class'), v = num(c, 'v'); if (!byV.has(v)) byV.set(v, []); byV.get(v).push([num(c, 'mm'), num(c, 'n'), g]); });
+      for (const [v, list] of byV) { list.sort((a, b) => a[0] - b[0] || a[1] - b[1]); list.forEach((x, i) => on.set(x[2], onsets[v][i])); }
+      const inside = (b, rs) => { const x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2; return rs.some(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom); };
+      for (let k = kFrom; k <= kTo; k++) setTimeout(() => {
+        const rs = [...document.querySelectorAll('.sr4-cover rect')].map(r => r.getBoundingClientRect()).filter(r => r.width > 0.5);
+        out.rects = Math.max(out.rects, rs.length);
+        for (const g of els) {
+          const want = k >= 0 && (offFrom == null || k < offFrom) && on.get(g) < k + 1 + lead;
+          const got = inside(g.getBoundingClientRect(), rs);
+          if (want !== got) out.bad.push([k, on.get(g), got]);
+        }
+        for (const e of document.querySelectorAll('.render-abc .abcjs-staff-extra')) if (inside(e.getBoundingClientRect(), rs)) out.sig++;
+        for (const g of document.querySelectorAll('.sr4-cover')) { const n = g.ownerSVGElement.querySelectorAll('g.abcjs-note,g.abcjs-rest'); if (n.length && !(n[n.length - 1].compareDocumentPosition(g) & 4)) out.order = false; }
+        out.samples++;
+        if (k === kTo) done(out);
+      }, Math.max(0, T0 + (k + 0.5) * p - performance.now()));
+    });
+  },
+  coverRects() { return [...document.querySelectorAll('.sr4-cover rect')].filter(r => +r.getAttribute('width') > 0).length; },
+  waitUntil(t) { return until(t); },
   async newSheet(abc) { st.dlg = 0; st.abc = abc; await sleep(50); return document.querySelectorAll('.abcjs-note,.abcjs-rest').length; },
   async countIn(ms) { st.prepOn = true; for (let i = 1; i <= 4; i++) { st.prep = i; await sleep(ms); } st.prepOn = false; st.prep = 0; },
   cursorOn() { const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('class', 'abcjs-cursor'); l.setAttribute('x1', 40); l.setAttribute('x2', 40); l.setAttribute('y1', 10); l.setAttribute('y2', 200); l.setAttribute('stroke', 'red'); svg().appendChild(l); },
